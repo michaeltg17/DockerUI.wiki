@@ -16,7 +16,7 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
 ```
 
-## api/src/Api
+## api (Api project)
 
 - **Features/Apps**
   - `Endpoints/` — `GET /api/apps`, `POST /api/apps/{name}/start|stop|restart`.
