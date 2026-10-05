@@ -44,7 +44,7 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
     client only (`appsUpdated`).
 - **Features/Health** — `/health/live` (no checks) and `/health/ready`
   (pings the daemon via `ISystemOperations`).
-- **DependencyConfigurator** — all DI. `AddDockerClient` builds the client
+- **Program** — all DI. `AddDockerClient` builds the client
   from `DockerUI:DockerSocketPath` (unix socket or Windows named pipe).
   `Configure()` adds the exception handler, static files, endpoint mapping,
   and the SPA fallback.
@@ -60,7 +60,7 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
 Settings (`DockerUISettings` and its validator, plus `AppUserSettings` /
 `AppIconMapping`) live in the API project's `Settings/` folder, bound from the
 `DockerUI` appsettings section and validated at startup via
-`DependencyConfigurator.AddSettingsDependencies`.
+`Program.AddSettingsDependencies`.
 
 ## App icons
 
