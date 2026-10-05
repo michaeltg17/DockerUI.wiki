@@ -28,7 +28,7 @@ volume mount in `docker-compose.yml`:
     ],
     "Apps": {
       "my-stack": { "Url": "http://192.168.1.46:3000", "Icon": "custom.png" },
-      "vault": { "Hidden": true }
+      "DockerUI": { "Hidden": true }
     },
     "Order": ["my-stack"]
   }
