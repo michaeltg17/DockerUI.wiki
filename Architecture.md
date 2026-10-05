@@ -21,9 +21,11 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
 - **Features/Apps**
   - `Endpoints/` — `GET /api/apps`, `POST /api/apps/{name}/start|stop|restart`.
     Route values are validated by `AppNameValidator` (400 on garbage).
-  - `AppService` — the only class that talks to Docker. Wraps every call in
-    `DockerUIException` (→ 503) so daemon problems surface as a clean
-    problem-details response.
+  - `AppService` — the shared app operations: building the full app list
+    (docker stacks plus shortcuts) and resolving an app to its containers.
+    Daemon problems are wrapped in `DockerUIException` (→ 503) so they
+    surface as a clean problem-details response. The start/stop/restart/log
+    endpoints drive `IContainerOperations` themselves.
   - `AppCatalog` — pure function: container snapshots → `AppDto[]`. Groups by
     the `com.docker.compose.project` label, resolves each app's icon (see
     App icons below), and computes the aggregate state (`Running` / `Partial`
@@ -42,6 +44,13 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
     bind mount (e.g. Docker Desktop).
   - `Hubs/AppAppsHub` — SignalR hub mapped at `/api/apps/hub`; server →
     client only (`appsUpdated`).
+- **Features/Shortcuts** — user-defined link cards. `Endpoints/` holds one
+  class per endpoint (GET/POST `/api/shortcuts`, PUT/DELETE
+  `/api/shortcuts/{name}`); `ShortcutService` keeps the shared code (input
+  validation, persistence, post-change broadcast); `ShortcutStore` persists
+  the list in the `DockerUI:Shortcuts` section of appsettings.json.
+  `IconsEndpoint` (`GET /api/icons`) lists the icons available to the
+  shortcut icon picker.
 - **Features/Health** — `/health/live` (no checks) and `/health/ready`
   (pings the daemon via `ISystemOperations`).
 - **Program** — all DI. `AddDockerClient` builds the client
@@ -49,9 +58,9 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
   `Configure()` adds the exception handler, static files, endpoint mapping,
   and the SPA fallback.
 - **Extensions/ExceptionHandlerExtensions** — global exception middleware
-  mapping exceptions to RFC 9457 problem details:
-  `DockerUIException` → 503, `NotFoundException` → 404,
-  `BadHttpRequestException` → 400, else 500.
+   mapping exceptions to RFC 9457 problem details:
+   `DockerUIException` → 503, `NotFoundException` → 404,
+   `ConflictException` → 409, `BadHttpRequestException` → 400, else 500.
 - **Extensions/StringExtensions** and **Extensions/TypeExtensions** — small
   pure helpers (e.g. `string.JoinNonEmpty`, `Type.GetNameWithoutGenericArity`).
 - **Builders/** — a small generic builder hierarchy (`IBuilder<T>`,
