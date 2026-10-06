@@ -23,8 +23,8 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
     Route values are validated by `AppNameValidator` (400 on garbage).
   - `AppService` — the shared app operations: building the full app list
     (docker stacks plus shortcuts) and resolving an app to its containers.
-    Daemon problems are wrapped in `DockerUIException` (→ 503) so they
-    surface as a clean problem-details response. The start/stop/restart/log
+    Daemon problems are wrapped in `DaemonUnavailableException` (→ 503) so
+    they surface as a clean problem-details response. The start/stop/restart/log
     endpoints drive `IContainerOperations` themselves.
   - `AppCatalog` — pure function: container snapshots → `AppDto[]`. Groups by
     the `com.docker.compose.project` label, resolves each app's icon (see
@@ -57,10 +57,11 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
   from `DockerUI:DockerSocketPath` (unix socket or Windows named pipe).
   `Configure()` adds the exception handler, static files, endpoint mapping,
   and the SPA fallback.
-- **Extensions/ExceptionHandlerExtensions** — global exception middleware
+- **Setup/ExceptionHandlerConfigurator** — global exception middleware
    mapping exceptions to RFC 9457 problem details:
-   `DockerUIException` → 503, `NotFoundException` → 404,
-   `ConflictException` → 409, `BadHttpRequestException` → 400, else 500.
+   `DockerUIException` → 500, `DaemonUnavailableException` → 503,
+   `NotFoundException` → 404, `ConflictException` → 409,
+   `BadHttpRequestException` → 400, else 500.
 - **Extensions/StringExtensions** and **Extensions/TypeExtensions** — small
   pure helpers (e.g. `string.JoinNonEmpty`, `Type.GetNameWithoutGenericArity`).
 - **Builders/** — a small generic builder hierarchy (`IBuilder<T>`,

@@ -13,5 +13,6 @@ The SignalR hub at `/api/apps/hub` pushes `appsUpdated` (the full app list)
 to every connected client whenever the daemon state changes.
 
 Errors are returned as RFC 9457 `application/problem+json` with the human
-message in `detail`: `DockerUIException` → 503, `NotFoundException` → 404,
-bad request values → 400, anything unexpected → 500.
+message in `detail`: `DaemonUnavailableException` → 503,
+`NotFoundException` → 404, `ConflictException` → 409, bad request values →
+400, anything unexpected (incl. `DockerUIException`) → 500.
