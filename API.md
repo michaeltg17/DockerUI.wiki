@@ -6,6 +6,8 @@
 | `POST` | `/api/apps/{name}/start` | Start all stopped services of the app |
 | `POST` | `/api/apps/{name}/stop` | Stop all running services of the app |
 | `POST` | `/api/apps/{name}/restart` | Restart all running services of the app |
+| `POST` | `/api/lan/scan` | Scan the LAN, auto-add new services as `lan` cards, and enrich them; returns `{ found, added }` |
+| `POST` | `/api/lan/rescan/{name}` | Re-fetch the title and favicon of a discovered service by its name |
 | `GET` | `/health/live` | Liveness probe |
 | `GET` | `/health/ready` | Readiness probe (pings the Docker daemon) |
 

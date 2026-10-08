@@ -10,6 +10,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
 | `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Url`, `Icon`, `Hidden` |
 | `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically |
+| `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
 
 The container ships with working defaults (`/var/run/docker.sock`, 5 s
 poll). To customize, copy `appsettings.example.json` to `appsettings.json`
@@ -109,3 +110,25 @@ ignored), falling back to the last path segment; `Icon` must be a file that
 exists in `ui/public/icons/`. To refresh the catalog after new apps land in
 the Umbrel store, run `yarn --cwd ui icons:sync` and commit the generated
 files.
+
+## LAN discovery
+
+The dashboard can discover web services on your LAN on demand: pick **Scan
+LAN** from the dashboard menu and it probes the subnet for open ports, adds
+each found service as a card (a shortcut tagged `lan`), and enriches the card
+with the service's page title and favicon. Scanned cards persist like any
+other shortcut, so they survive a reload; each also offers a **Rescan** action
+to re-fetch its title and favicon.
+
+Discovery is configured under `DockerUI:Lan`:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `DockerUI:Lan:Subnet` | *(auto)* | CIDR to probe (e.g. `192.168.1.0/24`); when omitted, the dashboard's own interface subnet is used |
+| `DockerUI:Lan:Ports` | common web ports | TCP ports to probe on each host; the first open port wins |
+| `DockerUI:Lan:ProbeTimeoutMs` | `400` | Per-probe connect timeout in milliseconds |
+| `DockerUI:Lan:Mdns` | `true` | Also browse for mDNS-advertised `_http._tcp` / `_https._tcp` services |
+| `DockerUI:Lan:Excludes` | *(none)* | CIDRs to skip (e.g. `192.168.1.1/32` for the router) |
+
+The dashboard's own addresses are always skipped, and a subnet larger than
+`/8` is not scanned.
