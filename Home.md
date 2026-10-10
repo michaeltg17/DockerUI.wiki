@@ -1,6 +1,6 @@
 # Docker UI
 
-A lightweight, Umbrel-style dashboard for your Docker environment. It shows
+A lightweight user interface for your Docker stacks and more. It shows
 every Docker Compose stack (and standalone container) on your machine as an
 icon + name card with a live state badge, plus user-defined **shortcuts** and
 **LAN-discovered services** — and lets you **start**, **stop**, and
