@@ -4,12 +4,15 @@
 
 One container, two runtimes: an ASP.NET Core 10 minimal API that owns the
 Docker integration and serves a static React SPA. No database — the Docker
-daemon is the source of truth, polled every few seconds.
+daemon is the source of truth, polled every few seconds, and
+`appsettings.json` holds everything user-configurable (shortcuts, per-app
+overrides, order, name, LAN settings) and is both read and written at
+runtime.
 
 ```
 Browser (React SPA)
-   │  GET/POST /api/apps...          ▲ appsUpdated (AppDto[])
-   ▼                                 │
+   │  GET/POST/PUT /api/apps...   ▲ appsUpdated (AppDto[])
+   ▼                              │
 ASP.NET Core (Api) ─── SignalR hub ──┘
    │  IContainerOperations / ISystemOperations
    ▼
@@ -18,22 +21,31 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
 
 ## api (Api project)
 
+- **Domain/** — shared model types: `AppDto` / `AppState` / `AppSource` /
+  `AppServiceDto` and `Shortcut` (with its `Source` well-known values).
 - **Features/Apps**
-  - `Endpoints/` — `GET /api/apps`, `POST /api/apps/{name}/start|stop|restart`.
-    Route values are validated by `AppNameValidator` (400 on garbage).
+  - `Endpoints/` — one class per endpoint: `GET /` (list), `GET /hidden`,
+    `POST {name}/start|stop|restart`, `GET {name}/logs`, `PUT /order`,
+    `PUT {name}/visibility`, `PUT {name}/settings`. Route values are
+    validated by `AppNameValidator` (400 on garbage). `AppsEndpointsBroadcast`
+    is the shared "rebuild the list and re-broadcast over the hub" step.
   - `AppService` — the shared app operations: building the full app list
-    (docker stacks plus shortcuts) and resolving an app to its containers.
-    Daemon problems are wrapped in `DaemonUnavailableException` (→ 503) so
-    they surface as a clean problem-details response. The start/stop/restart/log
-    endpoints drive `IContainerOperations` themselves.
+    (docker stacks plus shortcuts) and resolving an app (stack, container, or
+    shortcut) to its containers. Daemon problems are wrapped in
+    `DaemonUnavailableException` (→ 503) so they surface as a clean
+    problem-details response.
   - `AppCatalog` — pure function: container snapshots → `AppDto[]`. Groups by
     the `com.docker.compose.project` label, resolves each app's icon (see
-    App icons below), and computes the aggregate state (`Running` / `Partial`
-    / `Stopped`). Unit tested in isolation.
-  - `Icons/AppIconCatalog` — resolves container images to icons (full image
-    name, then last path segment) and app names to icons (exact match against
-    the normalized icon file names, then fuzzy: boundary prefix/suffix,
-    token subset, Levenshtein similarity ≥ 0.8).
+    App icons below), and computes the aggregate state (`Running` /
+    `Stopped`). Unit tested in isolation.
+  - `AppBaseUrlTracker` — remembers the host of the most recent client
+    request, the fallback for resolving auto-detected app URLs.
+  - `Icons/` — `AppIconCatalog` resolves container images to icons (full
+    image name, then last path segment) and app names to icons (exact match
+    against the normalized icon file names, then fuzzy: boundary
+    prefix/suffix, token subset, Levenshtein similarity ≥ 0.8 via
+    FuzzySharp). `IconMappingLoader` loads the built-in image → icon catalog
+    (`app-icons.json`) embedded in the assembly.
   - `Background/AppStateMonitor` — `BackgroundService` that polls
     `AppService.GetAppsAsync`, serializes the result, and broadcasts over
     SignalR only when the JSON changed. Also implements `IAppStateMonitor`
@@ -42,8 +54,8 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
     `IConfigurationRoot.Reload()` on change, so edited settings apply from
     the next poll even when file-change events don't propagate through the
     bind mount (e.g. Docker Desktop).
-  - `Hubs/AppAppsHub` — SignalR hub mapped at `/api/apps/hub`; server →
-    client only (`appsUpdated`).
+  - `Hubs/AppsHub` — the `AppAppsHub` SignalR hub mapped at
+    `/api/apps/hub`; server → client only (`appsUpdated`).
 - **Features/Shortcuts** — user-defined link cards. `Endpoints/` holds one
   class per endpoint (GET/POST `/api/shortcuts`, PUT/DELETE
   `/api/shortcuts/{name}`); `ShortcutService` keeps the shared code (input
@@ -51,26 +63,40 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
   the list in the `DockerUI:Shortcuts` section of appsettings.json.
   `IconsEndpoint` (`GET /api/icons`) lists the icons available to the
   shortcut icon picker.
+- **Features/Settings** — `GET /api/settings` (current settings + the
+  dashboard's own project name) and `PUT /api/settings/name`.
+  `SettingsStore` is the single writer of `appsettings.json`: per-app
+  overrides, hidden state, the custom order, and the dashboard name, each
+  write serialized and followed by an `IConfigurationRoot.Reload()`.
+- **Features/Lan** — `LanScanner` probes a subnet over TCP and browses mDNS
+  (`_http._tcp` / `_https._tcp`); `LanEnricher` fetches a service's page
+  title and favicon; `LanService` orchestrates a scan (dedupe, persist as
+  `lan` shortcuts, broadcast). Endpoints: `POST /api/lan/scan`,
+  `POST /api/lan/rescan/{name}`.
+- **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
+  restart or stop the dashboard's own container, located by
+  `OwnContainer` among the running containers.
+- **Features/Logging** — `GET /api/logs` returns the dashboard's own
+  container logs.
 - **Features/Health** — `/health/live` (no checks) and `/health/ready`
-  (pings the daemon via `ISystemOperations`).
-- **Program** — all DI. `AddDockerClient` builds the client
-  from `DockerUI:DockerSocketPath` (unix socket or Windows named pipe).
+  (pings the daemon via a `DockerHealthCheck`).
+- **Settings/** — `DockerUISettings` (the whole `DockerUI` section as one
+  record, bound via `IOptionsMonitor`), its startup
+  `DockerUISettingsValidator`, plus `AppUserSettings`, `AppIconMapping`, and
+  `LanSettings`.
+- **Exceptions/** — `DockerUIException` (base, → 500),
+  `DaemonUnavailableException` (→ 503), `NotFoundException` (→ 404),
+  `ConflictException` (→ 409), `NotRunningInContainerException`.
+- **Setup/** — `EndpointsMapper` maps every route group (`/api/apps`,
+  `/api/shortcuts`, `/api/lan`, `/api/self`, settings, icons, health, hub);
+  `ExceptionHandlerConfigurator` maps exceptions to RFC 9457 problem
+  details (`BadHttpRequestException` → 400, else 500).
+- **Extensions/** — small pure helpers (e.g. `string.JoinNonEmpty`,
+  `Type.GetNameWithoutGenericArity`).
+- **Program** — composes DI (`AddDependencies`: settings, Docker client,
+  apps, LAN, health, SignalR with camelCase string-enum payloads) and
   `Configure()` adds the exception handler, static files, endpoint mapping,
   and the SPA fallback.
-- **Setup/ExceptionHandlerConfigurator** — global exception middleware
-   mapping exceptions to RFC 9457 problem details:
-   `DockerUIException` → 500, `DaemonUnavailableException` → 503,
-   `NotFoundException` → 404, `ConflictException` → 409,
-   `BadHttpRequestException` → 400, else 500.
-- **Extensions/StringExtensions** and **Extensions/TypeExtensions** — small
-  pure helpers (e.g. `string.JoinNonEmpty`, `Type.GetNameWithoutGenericArity`).
-- **Builders/** — a small generic builder hierarchy (`IBuilder<T>`,
-  `Builder<T>`, `BuilderWithValues<TBuilder,T>`, `BuilderWithInstance<TBuilder,T>`).
-
-Settings (`DockerUISettings` and its validator, plus `AppUserSettings` /
-`AppIconMapping`) live in the API project's `Settings/` folder, bound from the
-`DockerUI` appsettings section and validated at startup via
-`Program.AddSettingsDependencies`.
 
 ## App icons
 
@@ -78,9 +104,9 @@ Settings (`DockerUISettings` and its validator, plus `AppUserSettings` /
 nothing matches, the UI's `AppIcon` renders the app's initials on a colored
 background.
 
-1. **`DockerUI:Apps.<name>.Icon`** — a per-stack override in appsettings.json,
-   keyed by the app's *name*: this stack gets this icon, whatever runs in it.
-   Any URL or data URI.
+1. **`DockerUI:Apps.<name>.Icon`** — a per-stack override in appsettings.json
+   (or set via **Edit** in the UI), keyed by the app's *name*: this stack
+   gets this icon, whatever runs in it. Any URL or data URI.
 2. **The `dockerui.icon` container label** — the same per-stack override, but
    declared on a container in the stack's own `docker-compose.yml`, so it
    travels with the stack. First non-empty label across the stack's
@@ -107,20 +133,30 @@ image happens to be recognized first (5).
 
 ## ui/
 
-- `src/app` — shell: providers (React Query, error boundary, notifications)
-  and a single-route router (`/` → `AppsPage`).
+- `src/app` — shell: providers (React Query, error boundary, notifications,
+  document title) and a single-route router (`/` → `AppsPage`).
 - `src/features/apps`
-  - `api/` — thin typed wrappers over `http.get/post` (axios instance with a
-    `response.data`-unwrapping interceptor; errors raise a toast and reject).
-  - `hooks/use-apps` — `useApps` query + start/stop/restart mutations
-    (invalidate the query on success).
-  - `hooks/use-apps-hub` — SignalR connection that writes `appsUpdated`
-    payloads straight into the React Query cache (no refetch) and
-    invalidates after reconnects.
-  - `components/` — `AppsGrid`, `AppCard` (state badge + actions),
-    `AppIcon` (custom `dockerui.icon` or initials fallback).
-- Styling: Tailwind CSS with shadcn-style theme tokens; UI kit in
-  `src/components/ui` (button, spinner, notifications).
+  - `api/` — thin typed wrappers, one module per endpoint (apps, actions,
+    order, visibility, settings, shortcuts, LAN, self, logs, icons).
+  - `hooks/` — `use-apps` (query + start/stop/restart mutations),
+    `use-apps-hub` (SignalR connection that writes `appsUpdated` payloads
+    straight into the React Query cache and invalidates after reconnects),
+    `use-shortcuts`, `use-lan`, `use-logs`, `use-settings`,
+    `use-rename-dashboard`.
+  - `components/` — `apps-grid` (drag-and-drop ordering with a drop
+    indicator), `app-card` (state badge, progress bar, per-card context
+    menu), `app-icon`, `dashboard-menu` (the dashboard-level context menu),
+    and the dialogs: `shortcut-dialog`, `edit-app-dialog`, `rename-dialog`,
+    `logs-dialog`, `hidden-apps-dialog`, `icon-picker-dialog`.
+- `src/components/ui` — the shared UI kit: `app-menu` (context menu),
+  `button`, `confirm-dialog`, `dialog` (portal, focus trap, escape,
+  backdrop, stacked dialogs), `notifications` (top-right toasts + persistent
+  spinner notifications), `spinner`.
+- `src/lib` — `api-client` (axios instance with a `response.data`-unwrapping
+  interceptor; errors raise a toast and reject), `react-query`, `theme`
+  (theme list + `localStorage` persistence), `url` (URL normalization).
+- Styling: Tailwind CSS with shadcn-style theme tokens in `index.css`
+  (`data-theme` variants: light, dark, docker, docker-v2).
 
 ## Deployment
 

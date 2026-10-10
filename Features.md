@@ -1,0 +1,108 @@
+# Features
+
+## Dashboard
+
+- One card per Docker Compose stack, plus standalone containers (no compose
+  labels), user-defined shortcuts, and LAN-discovered services.
+- Each card shows the app's icon, name, and a state badge. Cards with a
+  resolvable web URL are clickable — left- or middle-click opens the app in a
+  new tab.
+- The dashboard's own container is detected automatically and hidden by
+  default (it never appears as a card).
+
+## Live state
+
+- The API polls the Docker daemon (default every 5 s) and pushes the full app
+  list over the SignalR hub (`appsUpdated`) whenever the serialized state
+  changes, so the browser never polls on its own.
+- Actions started from the UI trigger an immediate broadcast on top of the
+  polling cycle.
+- While an action is in flight the card shows a spinner and a progress bar
+  (green for start/restart, red for stop), and the menu items stay disabled
+  until the state settles.
+
+## Start / stop / restart
+
+Right-click a card for its menu: **Start** starts all stopped containers of
+the stack, **Stop** stops all running ones, **Restart** restarts them. They
+are disabled when they would be a no-op.
+
+## Search
+
+The search box in the header filters the visible cards by name as you type; a
+clear (×) button appears while a query is present.
+
+## Card order
+
+Cards can be reordered by dragging (a drop indicator shows the landing spot).
+The order is persisted in `appsettings.json` (`DockerUI:Order`) and survives
+restarts; apps not in the list follow alphabetically.
+
+## App menu (per card)
+
+- **Edit** — change the app's display name, icon (via the icon picker), and
+  URL; empty fields fall back to the resolved defaults. Persisted under
+  `DockerUI:Apps.<name>`.
+- **Start / Stop / Restart** — see above (stacks and containers only).
+- **View logs** — the recent stdout/stderr of the app's containers in a
+  dialog, per-container, scrolled to the newest lines.
+- **Hide** — removes the card from the dashboard; restore it from the
+  **View hidden apps** dialog.
+
+Shortcut cards instead offer **Edit**, **Hide**, **Delete** (with a
+confirmation dialog), and — for LAN-discovered cards — **Rescan**, which
+re-fetches the service's page title and favicon.
+
+## Shortcuts
+
+- **Add shortcut** (dashboard menu, right-click empty space) opens a dialog
+  with name, URL, and an icon picker. The URL accepts bare domains —
+  `example.com` is normalized to `https://example.com`.
+- Shortcuts are stored in `appsettings.json` (`DockerUI:Shortcuts`) and show
+  up as cards; they can be edited, hidden, and deleted from their card menu.
+- The icon picker lists every icon the dashboard can serve, with fuzzy
+  name-based search and a "None" option.
+
+## LAN discovery
+
+- **Scan LAN** (dashboard menu) probes the configured subnet for open web
+  ports (and browses mDNS) and adds each found service as a card, enriched
+  with the service's page title and favicon.
+- The scan shows a persistent notification with a spinner until it finishes,
+  then a summary of what was found/added.
+- LAN cards persist like shortcuts; **Rescan** on a card re-fetches its
+  title and favicon.
+
+## Hidden apps
+
+Apps and shortcuts hidden from the dashboard are restored from the
+**View hidden apps** dialog (dashboard menu). It lists them in dashboard
+style with a search box; hovering a card reveals an eye action that shows it
+again.
+
+## Themes
+
+**Theme** in the dashboard menu switches between **Light**, **Dark**,
+**Dark blue**, and **Docker**. The choice is stored in `localStorage` and
+applied immediately; it is per-browser, not per-user setting.
+
+## Dashboard name
+
+**Rename** (dashboard menu) changes the page title and header name and
+persists it as `DockerUI:Name` (default: "Docker UI").
+
+## Dashboard logs
+
+**View logs** (dashboard menu) shows the dashboard's own container logs.
+
+## Restart / stop the dashboard
+
+**Restart** (dashboard menu) restarts the dashboard's own container — the
+page waits for the container to come back up and reloads into the fresh
+instance. It is disabled when the dashboard is not running in a container.
+
+## Notifications
+
+Toasts appear top right for errors and state feedback; long-running actions
+(e.g. a LAN scan) show a persistent notification with a running spinner
+until they complete.

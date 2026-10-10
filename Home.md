@@ -1,12 +1,25 @@
 # Docker UI
 
-A lightweight, Umbrel-style dashboard for your Docker stacks. It shows every
-Docker Compose stack (and standalone container) on your machine as an icon +
-name card with a live state badge, and lets you **start**, **stop**, and
+A lightweight, Umbrel-style dashboard for your Docker environment. It shows
+every Docker Compose stack (and standalone container) on your machine as an
+icon + name card with a live state badge, plus user-defined **shortcuts** and
+**LAN-discovered services** — and lets you **start**, **stop**, and
 **restart** any of them from the browser.
 
 State changes made anywhere (other terminals, other UIs, cron jobs, …) are
 picked up automatically and pushed to the browser in real time.
+
+## Features at a glance
+
+- One card per compose stack, standalone container, shortcut, and LAN service,
+  with live state and progress feedback while actions run
+- Start / stop / restart any app from its card menu
+- Real-time updates over a SignalR hub — the browser never polls
+- Search, drag-and-drop card ordering (persisted), hide/show apps
+- Rename any app's display name, icon, and URL from the UI
+- Shortcuts with a searchable icon picker; on-demand LAN discovery
+- Per-app and dashboard log viewers
+- Four themes, a renameable dashboard, and restart/stop of the dashboard itself
 
 ## Quick start
 
@@ -26,7 +39,8 @@ different host port, change the `"5000:8080"` mapping in `docker-compose.yml`.
 
 ## Pages
 
-- [Configuration](Configuration) — appsettings, hot reload, app web URLs, icons
+- [Features](Features) — what the dashboard can do, feature by feature
+- [Configuration](Configuration) — appsettings.json, hot reload, URLs, icons
 - [API](API) — HTTP endpoints and the SignalR hub
-- [Development](Development) — running the project locally, tests, layout
 - [Architecture](Architecture) — how the pieces fit together
+- [Development](Development) — running the project locally, tests, layout

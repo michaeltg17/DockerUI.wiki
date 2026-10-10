@@ -6,10 +6,12 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | --- | --- | --- |
 | `DockerUI:DockerSocketPath` | `/var/run/docker.sock` | Path to the Docker socket (or a Windows named pipe such as `\\.\pipe\docker_engine`) |
 | `DockerUI:PollIntervalSeconds` | `5` | How often the daemon is polled for state changes |
+| `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
-| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Url`, `Icon`, `Hidden` |
-| `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically |
+| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden` |
+| `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName`, `Color` (managed from the UI) |
+| `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
 
 The container ships with working defaults (`/var/run/docker.sock`, 5 s
@@ -23,15 +25,25 @@ volume mount in `docker-compose.yml`:
   "DockerUI": {
     "DockerSocketPath": "/var/run/docker.sock",
     "PollIntervalSeconds": 5,
+    "Name": "Home Server",
     "BaseUrl": "http://192.168.1.46:5000",
     "Icons": [
       { "Image": "myregistry/whatever", "Icon": "jellyfin.png" }
     ],
     "Apps": {
-      "my-stack": { "Url": "http://192.168.1.46:3000", "Icon": "custom.png" },
-      "DockerUI": { "Hidden": true }
+      "my-stack": { "Name": "My Stack", "Url": "http://192.168.1.46:3000", "Icon": "custom.png" }
     },
-    "Order": ["my-stack"]
+    "Shortcuts": [
+      { "Name": "Home Assistant", "Url": "http://192.168.1.46:8123", "Icon": "home-assistant.svg" }
+    ],
+    "Order": ["my-stack"],
+    "Lan": {
+      "Subnet": "192.168.1.0/24",
+      "Ports": [80, 443, 8123, 8080],
+      "ProbeTimeoutMs": 400,
+      "Mdns": true,
+      "Excludes": ["192.168.1.1/32"]
+    }
   }
 }
 ```
@@ -40,34 +52,41 @@ Only `DockerSocketPath` is required (plus `PollIntervalSeconds ≥ 1`); every
 other key is optional. A mounted `appsettings.json` **replaces** the packaged
 one, so keep the socket path in it.
 
+The dashboard also **writes** this file: app display names, icons, URLs,
+hidden state, shortcuts, the custom order, and the dashboard name are all
+persisted here from the UI. Each write is immediately reloaded, so no restart
+is needed.
+
 ## Hot reload
 
-`PollIntervalSeconds`, `BaseUrl`, `Icons`, `Apps` and `Order` are picked up
-live — the dashboard detects settings-file changes on every poll and applies
-them from the next cycle; changing `DockerSocketPath` requires a container
-restart. Standard .NET config precedence still applies — `DockerUI__*`
-environment variables override the file (e.g.
-`DockerUI__PollIntervalSeconds=10`).
+`PollIntervalSeconds`, `Name`, `BaseUrl`, `Icons`, `Apps`, `Shortcuts`,
+`Order` and `Lan` are picked up live — the dashboard detects settings-file
+changes on every poll and applies them from the next cycle; changing
+`DockerSocketPath` requires a container restart. Standard .NET config
+precedence still applies — `DockerUI__*` environment variables override the
+file (e.g. `DockerUI__PollIntervalSeconds=10`).
 
 ## App web URLs
 
 Each card links to the app's web UI when one can be determined:
 
-1. **`DockerUI:Apps.<name>.Url`** in appsettings.json, if configured.
+1. **`DockerUI:Apps.<name>.Url`** in appsettings.json (or set via **Edit** in
+   the UI), if configured.
 2. **Auto-detected**: when one of the stack's running containers publishes a
    TCP port, the link uses the first published port from the common web
    ports (80, 8080, 3000, 8000, 5000, 8888, 9000, 9090, 5173, 4200, 443,
    8443) or the smallest one otherwise. The **host** is the one the
-   dashboard itself is served under (the host of the current request, or
-   `DockerUI:BaseUrl`), so the link works for whoever is browsing — port 80
-   becomes `http://host`, 443/8443 become `https://…`.
+   dashboard itself is served under (the host of the most recent client
+   request, or `DockerUI:BaseUrl`), so the link works for whoever is
+   browsing — port 80 becomes `http://host`, 443/8443 become `https://…`.
 3. **No link**: when nothing is published, the card is not clickable.
 
 ## App icons
 
 Icons are resolved in this order (first match wins):
 
-1. **`DockerUI:Apps.<name>.Icon`** in appsettings.json (see above).
+1. **`DockerUI:Apps.<name>.Icon`** in appsettings.json (or set via **Edit**
+   in the UI).
 2. **The `dockerui.icon` label** on any container of the stack — any URL or
    data URI:
 
@@ -108,8 +127,8 @@ appsettings.json:
 `Image` is matched against the normalized image name (tags and digests are
 ignored), falling back to the last path segment; `Icon` must be a file that
 exists in `ui/public/icons/`. To refresh the catalog after new apps land in
-the Umbrel store, run `yarn --cwd ui icons:sync` and commit the generated
-files.
+the Umbrel store, run `npm --prefix ui run icons:sync` and commit the
+generated files.
 
 ## LAN discovery
 
@@ -117,15 +136,15 @@ The dashboard can discover web services on your LAN on demand: pick **Scan
 LAN** from the dashboard menu and it probes the subnet for open ports, adds
 each found service as a card (a shortcut tagged `lan`), and enriches the card
 with the service's page title and favicon. Scanned cards persist like any
-other shortcut, so they survive a reload; each also offers a **Rescan** action
-to re-fetch its title and favicon.
+other shortcut, so they survive a reload; each also offers a **Rescan**
+action to re-fetch its title and favicon.
 
 Discovery is configured under `DockerUI:Lan`:
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `DockerUI:Lan:Subnet` | *(auto)* | CIDR to probe (e.g. `192.168.1.0/24`); when omitted, the dashboard's own interface subnet is used |
-| `DockerUI:Lan:Ports` | common web ports | TCP ports to probe on each host; the first open port wins |
+| `DockerUI:Lan:Ports` | common web ports (80, 443, 3000, 5000, 8000, 8080, 8123, 8443, 8888, 9000, 9090, 5173, 4200, 32400, 8096, 1337) | TCP ports to probe on each host; the first open port wins |
 | `DockerUI:Lan:ProbeTimeoutMs` | `400` | Per-probe connect timeout in milliseconds |
 | `DockerUI:Lan:Mdns` | `true` | Also browse for mDNS-advertised `_http._tcp` / `_https._tcp` services |
 | `DockerUI:Lan:Excludes` | *(none)* | CIDRs to skip (e.g. `192.168.1.1/32` for the router) |

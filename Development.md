@@ -7,22 +7,54 @@ Two terminals:
 dotnet run --project api/Api.csproj
 
 # 2. UI on http://localhost:3000 (proxies /api to the API, including the SignalR web socket)
-cd ui && yarn && yarn dev
+cd ui && npm install && npm run dev
 ```
 
-## Tests
+## Checks
 
 ```bash
 # UI (type check, lint, build)
 cd ui
-yarn check-types
-yarn lint
-yarn build
+npm run check-types
+npm run lint
+npm run build
+```
 
-# E2E (Docker Desktop must be running)
+Both .NET solutions build warning-free
+(`AnalysisMode=AllEnabledByDefault` + `TreatWarningsAsErrors`); the UI is
+strict TypeScript, kebab-case files, LF endings, and the `@/` alias points
+at `ui/src`.
+
+## E2E
+
+The only tests in the repo are the e2e scenarios
+(`e2e/DockerUIE2E.slnx`, xunit v3 + Playwright). Docker Desktop must be
+running:
+
+```bash
 dotnet build e2e/DockerUIE2E.slnx
 dotnet e2e/bin/Debug/net10.0/E2E.dll
 ```
+
+Each scenario under `e2e/scenarios` is its own DockerUI instance (own port,
+own `appsettings.json`) plus demo stacks:
+
+- `basic` (5010) — stack/shortcut lifecycle, states, actions, logs
+- `settings` (5011) — appsettings overrides, hot reload, per-app settings
+- `error` (5012) — problem-details error responses
+- `lan` (5013) — LAN scan discovery
+
+The suite builds the DockerUI image once, brings the scenarios up, and tears
+them all down afterwards. The dashboard lists every compose project on the
+machine, so the scenarios assert on their own apps, not the full card list.
+
+## CI
+
+GitHub CI (`Dockerfile.ci` → `ci.sh`) runs the same checks as above — API
+Release build, UI lint/type check/build — plus the full e2e suite against
+the runner's Docker daemon, and validates that the production image builds.
+It publishes the `ghcr.io/…/docker-ui:latest` image on merges to `main` and
+creates a GitHub release from the merge PR's title and body.
 
 ## Repository layout
 
@@ -33,12 +65,28 @@ dotnet e2e/bin/Debug/net10.0/E2E.dll
 │   ├── Directory.Packages.props
 │   ├── global.json
 │   ├── Api.csproj
-│   └── ...                    # Minimal API: features, endpoints, settings, hub, DI, Program, shared helpers
+│   ├── Domain/                # AppDto, Shortcut
+│   ├── Features/              # Apps, Shortcuts, Settings, Lan, Self, Logging, Health
+│   ├── Settings/              # DockerUISettings + validator, sub-settings
+│   ├── Exceptions/, Setup/, Extensions/
+│   └── Program.cs             # DI (AddDependencies) + Configure
 ├── ui/                        # Vite + React SPA (served by the API in prod)
+│   └── src/
+│       ├── app/               # shell: providers, router
+│       ├── features/apps/     # api/, hooks/, components/
+│       ├── components/ui/     # shared UI kit
+│       ├── lib/, hooks/, utils/
+│       └── index.css          # Tailwind + shadcn-style theme tokens
 ├── e2e/                       # xunit v3 + Playwright scenarios (run in CI)
 │   ├── DockerUIE2E.slnx
 │   ├── E2E.csproj
-│   └── scenarios/             # demo stacks, one DockerUI instance per scenario
+│   └── scenarios/             # basic, settings, error, lan
 ├── Dockerfile                 # Multi-stage: UI build → API publish → runtime
+├── Dockerfile.ci              # CI image (dotnet + node + chrome + docker CLI)
 └── docker-compose.yml
 ```
+
+## Workflow
+
+Commits land on `dev`; the `dev` → `main` PR is updated as work lands. CI
+must be green before merge; `main` triggers the image publish and release.
