@@ -9,7 +9,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
-| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden` |
+| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden`, `Color` |
 | `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName`, `Color` (managed from the UI) |
 | `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
 | `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks, keyed by stack name (see [Split & join](#split--join)) |
@@ -54,9 +54,10 @@ other key is optional. A mounted `appsettings.json` **replaces** the packaged
 one, so keep the socket path in it.
 
 The dashboard also **writes** this file: app display names, icons, URLs,
-hidden state, shortcuts, the custom order, the dashboard name, and service
-splits are all persisted here from the UI. Each write is immediately
-reloaded, so no restart is needed.
+hidden state, shortcuts, the custom order, the dashboard name, service
+splits, and the random icon hue of each app (decided when the app is first
+seen or the shortcut is created) are all persisted here. Each write is
+immediately reloaded, so no restart is needed.
 
 ## Hot reload
 
@@ -136,6 +137,11 @@ Icons are resolved in this order (first match wins):
    [Umbrel app store](https://github.com/getumbrel/umbrel-apps-gallery)
    (`ui/public/icons/`, served at `/icons/`).
 6. **The initials fallback**: the app's initials on a colored background.
+   The hue is a random color decided once at creation (when the app is first
+   seen, or the shortcut is created), stored in the app's settings, and never
+   changed afterwards — renaming or editing the app keeps its color. When the
+   settings file is read-only the hue can't be stored, so it stays stable for
+   the lifetime of the process instead.
 
 To remap images to different icons, add entries to `DockerUI:Icons` in
 appsettings.json:

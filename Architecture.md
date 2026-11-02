@@ -122,7 +122,9 @@ background.
 5. **The built-in image catalog** — the Umbrel-synced `app-icons.json`
    embedded in the assembly: container image → icon file served at
    `/icons/`. Same image matching as 3.
-6. **Initials fallback** — no icon from any source.
+6. **Initials fallback** — no icon from any source; the background hue is a
+   random color decided once at creation and persisted with the app's
+   settings (see [Configuration](Configuration.md#app-icons)).
 
 1–2 (and 3, which the user also configures) are explicit choices, so they
 beat the inference in 4–5: a wrong guess is just an odd icon, but overriding
