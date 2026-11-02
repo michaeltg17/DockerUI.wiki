@@ -12,6 +12,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden` |
 | `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName`, `Color` (managed from the UI) |
 | `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
+| `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks, keyed by stack name (see [Split & join](#split--join)) |
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
 
 The container ships with working defaults (`/var/run/docker.sock`, 5 s
@@ -53,18 +54,18 @@ other key is optional. A mounted `appsettings.json` **replaces** the packaged
 one, so keep the socket path in it.
 
 The dashboard also **writes** this file: app display names, icons, URLs,
-hidden state, shortcuts, the custom order, and the dashboard name are all
-persisted here from the UI. Each write is immediately reloaded, so no restart
-is needed.
+hidden state, shortcuts, the custom order, the dashboard name, and service
+splits are all persisted here from the UI. Each write is immediately
+reloaded, so no restart is needed.
 
 ## Hot reload
 
 `PollIntervalSeconds`, `Name`, `BaseUrl`, `Icons`, `Apps`, `Shortcuts`,
-`Order` and `Lan` are picked up live — the dashboard detects settings-file
-changes on every poll and applies them from the next cycle; changing
-`DockerSocketPath` requires a container restart. Standard .NET config
-precedence still applies — `DockerUI__*` environment variables override the
-file (e.g. `DockerUI__PollIntervalSeconds=10`).
+`Order`, `AppSplits` and `Lan` are picked up live — the dashboard detects
+settings-file changes on every poll and applies them from the next cycle;
+changing `DockerSocketPath` requires a container restart. Standard .NET
+config precedence still applies — `DockerUI__*` environment variables
+override the file (e.g. `DockerUI__PollIntervalSeconds=10`).
 
 ## App web URLs
 
@@ -80,6 +81,28 @@ Each card links to the app's web UI when one can be determined:
    request, or `DockerUI:BaseUrl`), so the link works for whoever is
    browsing — port 80 becomes `http://host`, 443/8443 become `https://…`.
 3. **No link**: when nothing is published, the card is not clickable.
+
+## Split & join
+
+A compose stack's services can be split out into their own cards: right-click
+the stack card, pick **Split**, then the service. The service becomes its own
+card named `stack-service` (e.g. `my-stack-nginx`) that acts on its own
+containers (start/stop, logs), while the stack card keeps the remaining
+services. Right-click a part card and pick **Join** to merge it back.
+Splitting the last remaining service hides the stack card; joining brings it
+back.
+
+Splits are persisted under `DockerUI:AppSplits`, keyed by stack name, and
+cleared as services are joined back:
+
+```json
+"AppSplits": {
+  "my-stack": ["nginx"]
+}
+```
+
+A listed service that no longer exists in the stack (removed from the compose
+file) is ignored until it is joined.
 
 ## App icons
 

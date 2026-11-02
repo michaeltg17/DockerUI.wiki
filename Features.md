@@ -27,6 +27,17 @@ Right-click a card for its menu: **Start** starts all stopped containers of
 the stack, **Stop** stops all running ones, **Restart** restarts them. They
 are disabled when they would be a no-op.
 
+## Split & join
+
+A compose stack's services can be split out into their own cards: **Split**
+in the stack card's menu, then pick the service. The service becomes its own
+card named `stack-service` (e.g. `my-stack-nginx`) with its own start/stop
+and logs, while the stack card keeps the remaining services (already split
+ones are listed checked in the Split submenu). **Join** on a part card merges
+it back into the stack. Splitting the last remaining service hides the stack
+card; joining brings it back. The split is persisted in `appsettings.json`
+(`DockerUI:AppSplits`), so it survives restarts.
+
 ## Search
 
 The search box in the header filters the visible cards by name as you type; a
@@ -44,6 +55,8 @@ restarts; apps not in the list follow alphabetically.
   URL; empty fields fall back to the resolved defaults. Persisted under
   `DockerUI:Apps.<name>`.
 - **Start / Stop / Restart** — see above (stacks and containers only).
+- **Split** (stacks with more than one service) / **Join** (split parts) —
+  see [Split & join](#split--join).
 - **View logs** — the recent stdout/stderr of the app's containers in a
   dialog, per-container, scrolled to the newest lines.
 - **Hide** — removes the card from the dashboard; restore it from the

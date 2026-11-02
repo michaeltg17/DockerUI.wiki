@@ -13,11 +13,15 @@
 | `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["a", "b"] }`; an empty list removes it |
 | `PUT` | `/api/apps/{name}/visibility` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
 | `PUT` | `/api/apps/{name}/settings` | Set display name, icon, and URL overrides — `{ "displayName", "icon", "url" }`; empty values clear the override |
+| `POST` | `/api/apps/{name}/split` | Split services of a compose stack into their own cards — `{ "services": ["..."] }`; persisted in `DockerUI:AppSplits` |
+| `POST` | `/api/apps/{name}/join` | Join a split part (`stack-service`) back into its stack |
 
 `AppDto` is `{ name, displayName, icon, state: "running" \| "stopped", url,
 services: [{ name, containerId, image, isRunning }], source: "docker" \|
-"shortcut" \| "lan", color }`. Route values are validated
-(400 on garbage like path separators).
+"shortcut" \| "lan", color, splitFrom, splitServices }`, where
+`splitFrom` is the stack a split part was split from (null otherwise) and
+`splitServices` the services split out of a stack card (empty otherwise).
+Route values are validated (400 on garbage like path separators).
 
 ## Shortcuts (`/api/shortcuts`)
 
