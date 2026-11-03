@@ -59,6 +59,12 @@ splits, and the random icon hue of each app (decided when the app is first
 seen or the shortcut is created) are all persisted here. Each write is
 immediately reloaded, so no restart is needed.
 
+The container runs as a non-root user (`dockerui`, uid 1000). The uid
+matches the standard first-user uid on Linux hosts, so an
+`appsettings.json` created by your normal user is owned correctly out of
+the box; if your host user has a different uid, run
+`chown 1000:1000 appsettings.json`, otherwise settings saves will fail.
+
 ## Hot reload
 
 `PollIntervalSeconds`, `Name`, `BaseUrl`, `Icons`, `Apps`, `Shortcuts`,
