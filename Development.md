@@ -44,6 +44,10 @@ own `appsettings.json`) plus demo stacks:
 - `error` (5012) — problem-details error responses
 - `lan` (5013) — LAN scan discovery
 
+The `lighthouse/` scenario at the repo root (5015) is the same kind of
+standalone instance (own `appsettings.json`, own demo stacks), but the e2e
+suite never touches it: CI brings it up for the Lighthouse audit.
+
 The suite builds the DockerUI image once, brings the scenarios up, and tears
 them all down afterwards. The dashboard lists every compose project on the
 machine, so the scenarios assert on their own apps, not the full card list.
@@ -81,6 +85,7 @@ creates a GitHub release from the merge PR's title and body.
 │   ├── DockerUIE2E.slnx
 │   ├── E2E.csproj
 │   └── scenarios/             # basic, settings, error, lan
+├── lighthouse/                # Lighthouse CI scenario (port 5015)
 ├── Dockerfile                 # Multi-stage: UI build → API publish → runtime
 ├── Dockerfile.ci              # CI image (dotnet + node + chrome + docker CLI)
 └── docker-compose.yml
