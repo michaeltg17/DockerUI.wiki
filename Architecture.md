@@ -3,8 +3,9 @@
 ## Overview
 
 One container, two runtimes: an ASP.NET Core 10 minimal API that owns the
-Docker integration and serves a static React SPA. No database — the Docker
-daemon is the source of truth, polled every few seconds, and
+container-runtime integration and serves a static React SPA. No database —
+the runtime (the Docker daemon, or a Kubernetes API server in kubernetes
+mode) is the source of truth, polled every few seconds, and
 `appsettings.json` holds everything user-configurable (shortcuts, per-app
 overrides, order, name, LAN settings) and is both read and written at
 runtime.
@@ -14,9 +15,9 @@ Browser (React SPA)
    │  GET/POST/PUT /api/apps...   ▲ appsUpdated (AppDto[])
    ▼                              │
 ASP.NET Core (Api) ─── SignalR hub ──┘
-   │  IContainerOperations / ISystemOperations
-   ▼
-Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
+   │  IAppRuntime (chosen at boot from 'DockerUI:Backend')
+   ├── DockerAppRuntime ── Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
+   └── KubernetesAppRuntime ── k8s client ── kubeconfig / in-cluster ── Kubernetes API
 ```
 
 ## api (Api project)
@@ -30,14 +31,22 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
     validated by `AppNameValidator` (400 on garbage). `AppsEndpointsBroadcast`
     is the shared "rebuild the list and re-broadcast over the hub" step.
   - `AppService` — the shared app operations: building the full app list
-    (docker stacks plus shortcuts) and resolving an app (stack, container, or
-    shortcut) to its containers. Daemon problems are wrapped in
-    `DaemonUnavailableException` (→ 503) so they surface as a clean
-    problem-details response.
-  - `AppCatalog` — pure function: container snapshots → `AppDto[]`. Groups by
-    the `com.docker.compose.project` label, resolves each app's icon (see
-    App icons below), and computes the aggregate state (`Running` /
-    `Stopped`). Unit tested in isolation.
+    (runtime apps plus shortcuts) and resolving an app (stack, container,
+    workload, pod, or shortcut) to its runtime units. Runtime problems are
+    wrapped in `DaemonUnavailableException` / `KubernetesUnavailableException`
+    (→ 503) so they surface as a clean problem-details response.
+  - `Runtime/` — the backend seam: `IAppRuntime` (build apps, resolve an app
+    to its units, start/stop/restart, logs, self-app, ping) with two
+    implementations, `DockerAppRuntime` (compose stacks and standalone
+    containers through Docker.DotNet) and `KubernetesAppRuntime` (workloads
+    and standalone pods through the k8s client; see
+    [Kubernetes](Kubernetes) for the mapping, actions and RBAC).
+    `KubeClientProvider` builds the k8s client from the settings.
+  - `AppCatalog` — pure function: container/workload snapshots → `AppDto[]`.
+    Groups docker containers by the `com.docker.compose.project` label
+    (kubernetes apps are one card per workload or standalone pod), resolves
+    each app's icon (see App icons below), and computes the aggregate state
+    (`Running` / `Stopped`). Unit tested in isolation.
   - `AppBaseUrlTracker` — remembers the host of the most recent client
     request, the fallback for resolving auto-detected app URLs.
   - `Icons/` — `AppIconCatalog` resolves container images to icons (full
@@ -74,26 +83,31 @@ Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
   `lan` shortcuts, broadcast). Endpoints: `POST /api/lan/scan`,
   `POST /api/lan/rescan/{name}`.
 - **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
-  restart or stop the dashboard's own container, located by
-  `OwnContainer` among the running containers.
+  restart or stop the dashboard's own app: its container in docker mode
+  (located by `OwnContainer` among the running containers), its pod in
+  kubernetes mode (located by hostname among the cluster's pods, resolved
+  through the owner chain to the workload).
 - **Features/Logging** — `GET /api/logs` returns the dashboard's own
-  container logs.
+  container (or pod) logs.
 - **Features/Health** — `/health/live` (no checks) and `/health/ready`
-  (pings the daemon via a `DockerHealthCheck`).
+  (pings the active runtime backend via a `RuntimeHealthCheck`).
 - **Settings/** — `DockerUISettings` (the whole `DockerUI` section as one
   record, bound via `IOptionsMonitor`), its startup
-  `DockerUISettingsValidator`, plus `AppUserSettings`, `AppIconMapping`, and
-  `LanSettings`.
+  `DockerUISettingsValidator`, plus `AppUserSettings`, `AppIconMapping`,
+  `LanSettings`, and `KubernetesSettings`.
 - **Exceptions/** — `DockerUIException` (base, → 500),
-  `DaemonUnavailableException` (→ 503), `NotFoundException` (→ 404),
-  `ConflictException` (→ 409), `NotRunningInContainerException`.
+  `DaemonUnavailableException` and `KubernetesUnavailableException` (→ 503),
+  `NotFoundException` (→ 404), `ConflictException` (→ 409),
+  `NotRunningInContainerException`.
 - **Setup/** — `EndpointsMapper` maps every route group (`/api/apps`,
   `/api/shortcuts`, `/api/lan`, `/api/self`, settings, icons, health, hub);
   `ExceptionHandlerConfigurator` maps exceptions to RFC 9457 problem
   details (`BadHttpRequestException` → 400, else 500).
 - **Extensions/** — small pure helpers (e.g. `string.JoinNonEmpty`,
   `Type.GetNameWithoutGenericArity`).
-- **Program** — composes DI (`AddDependencies`: settings, Docker client,
+- **Program** — composes DI (`AddDependencies`: settings, the runtime
+  backend chosen once at boot from `DockerUI:Backend`
+  (`AddRuntimeDependencies`: the Docker daemon client, or the k8s client),
   apps, LAN, health, SignalR with camelCase string-enum payloads) and
   `Configure()` adds the exception handler, static files, endpoint mapping,
   and the SPA fallback.
@@ -165,8 +179,11 @@ image happens to be recognized first (5).
 `Dockerfile` is multi-stage: `node:24-alpine` builds `ui/dist`,
 `dotnet/sdk:10.0` publishes the API, `dotnet/aspnet:10.0` runs it with the
 UI in `wwwroot`. `docker-compose.yml` mounts the host Docker socket
-read-only and exposes `5000:8080`. All configuration lives in
-`appsettings.json` under the `DockerUI` section (see
+read-only and exposes `5000:8080`. In kubernetes mode,
+`kubernetes/manifest.yaml` deploys the same image in-cluster (a
+ServiceAccount with the backend's RBAC, no socket needed). All
+configuration lives in `appsettings.json` under the `DockerUI` section (see
 [Configuration](Configuration)); an optionally mounted `appsettings.json`
 replaces the packaged defaults and is hot-reloaded for everything except
-`DockerSocketPath`.
+the boot-time settings (`Backend`, `DockerSocketPath`,
+`Kubernetes:KubeConfigPath`).

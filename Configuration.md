@@ -4,8 +4,10 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `DockerUI:DockerSocketPath` | `/var/run/docker.sock` | Path to the Docker socket (or a Windows named pipe such as `\\.\pipe\docker_engine`) |
-| `DockerUI:PollIntervalSeconds` | `5` | How often the daemon is polled for state changes |
+| `DockerUI:Backend` | `docker` | The runtime backend: `docker` (the daemon socket) or `kubernetes` (a cluster API, see [Kubernetes](Kubernetes)) |
+| `DockerUI:DockerSocketPath` | `/var/run/docker.sock` | Path to the Docker socket (or a Windows named pipe such as `\\.\pipe\docker_engine`); required in docker mode |
+| `DockerUI:PollIntervalSeconds` | `5` | How often the daemon (or cluster) is polled for state changes |
+| `DockerUI:Kubernetes` | *(none)* | Kubernetes backend settings — `Namespace` (the namespace to watch; all except the system ones when unset) and `KubeConfigPath` (a kubeconfig file for out-of-cluster use) — used only when `Backend` is `kubernetes` |
 | `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
@@ -24,6 +26,7 @@ volume mount in `docker-compose.yml`:
 {
   "AllowedHosts": "*",
   "DockerUI": {
+    "Backend": "docker",
     "DockerSocketPath": "/var/run/docker.sock",
     "PollIntervalSeconds": 5,
     "Name": "Home Server",
@@ -49,15 +52,20 @@ volume mount in `docker-compose.yml`:
 }
 ```
 
-Only `DockerSocketPath` is required (plus `PollIntervalSeconds ≥ 1`); every
-other key is optional. A mounted `appsettings.json` **replaces** the packaged
-one, so keep the socket path in it.
+In docker mode, `DockerSocketPath` is required; in kubernetes mode the
+socket is ignored and the cluster is reached through the service account
+or a kubeconfig. Either way `PollIntervalSeconds ≥ 1` is required, and
+every other key is optional. A mounted `appsettings.json` **replaces** the
+packaged one, so keep the socket path in it (docker mode).
 
 The dashboard also **writes** this file: app display names, icons, URLs,
 hidden state, shortcuts, the custom order, the dashboard name, service
 splits, and the random icon hue of each app (decided when the app is first
-seen or the shortcut is created) are all persisted here. Each write is
-immediately reloaded, so no restart is needed.
+seen or the shortcut is created) are all persisted here. In kubernetes mode
+it additionally persists the spec snapshot of each standalone pod (so a
+stopped pod can be recreated) and the pre-stop replica count of each scaled
+workload (restored on start). Each write is immediately reloaded, so no
+restart is needed.
 
 The container runs as a non-root user (`dockerui`, uid 1000). The uid
 matches the standard first-user uid on Linux hosts, so an
@@ -68,11 +76,13 @@ the box; if your host user has a different uid, run
 ## Hot reload
 
 `PollIntervalSeconds`, `Name`, `BaseUrl`, `Icons`, `Apps`, `Shortcuts`,
-`Order`, `AppSplits` and `Lan` are picked up live — the dashboard detects
-settings-file changes on every poll and applies them from the next cycle;
-changing `DockerSocketPath` requires a container restart. Standard .NET
-config precedence still applies — `DockerUI__*` environment variables
-override the file (e.g. `DockerUI__PollIntervalSeconds=10`).
+`Order`, `AppSplits`, `Lan` and `Kubernetes:Namespace` are picked up live —
+the dashboard detects settings-file changes on every poll and applies them
+from the next cycle; changing `Backend`, `DockerSocketPath` or
+`Kubernetes:KubeConfigPath` requires a restart (the clients are built at
+boot). Standard .NET config precedence still applies — `DockerUI__*`
+environment variables override the file (e.g.
+`DockerUI__PollIntervalSeconds=10`).
 
 ## App web URLs
 

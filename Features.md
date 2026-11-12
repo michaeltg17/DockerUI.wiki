@@ -3,7 +3,9 @@
 ## Dashboard
 
 - One card per Docker Compose stack, plus standalone containers (no compose
-  labels), user-defined shortcuts, and LAN-discovered services.
+  labels), user-defined shortcuts, and LAN-discovered services. In
+  kubernetes mode the cards are the cluster's workloads and standalone pods
+  instead (see [Kubernetes](Kubernetes)).
 - Each card shows the app's icon, name, and a state badge. Cards with a
   resolvable web URL are clickable — left- or middle-click opens the app in a
   new tab.

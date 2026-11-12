@@ -2,8 +2,9 @@
 
 A lightweight user interface for your Docker stacks and more. It shows
 every Docker Compose stack (and standalone container) on your machine as an
-icon + name card with a live state badge, plus user-defined **shortcuts** and
-**LAN-discovered services** — and lets you **start**, **stop**, and
+icon + name card with a live state badge — or, in kubernetes mode, every
+workload and standalone pod in a cluster — plus user-defined **shortcuts**
+and **LAN-discovered services**, and lets you **start**, **stop**, and
 **restart** any of them from the browser.
 
 State changes made anywhere (other terminals, other UIs, cron jobs, …) are
@@ -41,6 +42,7 @@ different host port, change the `"5000:8080"` mapping in `docker-compose.yml`.
 
 - [Features](Features) — what the dashboard can do, feature by feature
 - [Configuration](Configuration) — appsettings.json, hot reload, URLs, icons
+- [Kubernetes](Kubernetes) — the kubernetes backend: mapping, actions, RBAC
 - [API](API) — HTTP endpoints and the SignalR hub
 - [Architecture](Architecture) — how the pieces fit together
 - [Development](Development) — running the project locally, tests, layout

@@ -25,6 +25,41 @@ Both .NET solutions build warning-free
 strict TypeScript, kebab-case files, LF endings, and the `@/` alias points
 at `ui/src`.
 
+## The kubernetes backend
+
+The API runs against a cluster the same way it runs against the daemon
+socket: point `DockerUI:Backend` at `kubernetes` and give it a kubeconfig
+(a kind cluster is the usual local stand-in). The API reads
+`appsettings.Development.json` from its content root, so a scratch folder
+works well:
+
+```bash
+# one-time: a local cluster and a kubeconfig for it
+kind create cluster --name dockerui
+kubectl config view --raw --minify --context kind-dockerui > kind-dockerui.yaml
+
+# a scratch content root with the backend switched over
+mkdir kubesmoke && cd kubesmoke
+cat > appsettings.json <<'EOF'
+{
+  "DockerUI": {
+    "Backend": "kubernetes",
+    "PollIntervalSeconds": 5,
+    "Kubernetes": { "KubeConfigPath": "/abs/path/to/kind-dockerui.yaml" }
+  }
+}
+EOF
+
+# the API, from the content root
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5099 \
+  dotnet ../api/bin/Release/net10.0/Api.dll
+```
+
+`kubectl config view` redacts certificate data, so export the kubeconfig
+with `--raw` (or use `kind export kubeconfig`). See the
+[Kubernetes](Kubernetes) page for the full mapping of apps, actions and
+RBAC.
+
 ## E2E
 
 The only tests in the repo are the e2e scenarios
