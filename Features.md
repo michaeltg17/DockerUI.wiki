@@ -7,8 +7,9 @@
   kubernetes mode the cards are the cluster's workloads and standalone pods
   instead (see [Kubernetes](Kubernetes)).
 - Each card shows the app's icon, name, and a state badge. Cards with a
-  resolvable web URL are clickable — left- or middle-click opens the app in a
-  new tab.
+  resolvable web URL are clickable - left- or middle-click opens the app in a
+  new tab (a wheel click on the card never triggers the browser's autoscroll,
+  even when the dashboard is long enough to scroll).
 - The dashboard's own container is detected automatically and hidden by
   default (it never appears as a card).
 
