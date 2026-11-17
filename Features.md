@@ -71,8 +71,14 @@ re-fetches the service's page title and favicon.
 ## Shortcuts
 
 - **Add shortcut** (dashboard menu, right-click empty space) opens a dialog
-  with name, URL, and an icon picker. The URL accepts bare domains —
-  `example.com` is normalized to `https://example.com`.
+  with name, URL, and an icon picker. The URL accepts bare domains -
+  `example.com` is normalized to `https://example.com` - and any explicit URL
+  scheme, so protocol-handler links like `vscode://`, `obs://startstream` or
+  `magnet:?xt=...` work as app launchers: clicking the card hands the URL to
+  the browser, which hands it to the registered handler. (Apps without a
+  protocol can get one on Windows via a small
+  `HKCU\Software\Classes\<scheme>` registry entry pointing at the exe; for
+  unregistered schemes the browser simply launches nothing.)
 - Shortcuts are stored in `appsettings.json` (`DockerUI:Shortcuts`) and show
   up as cards; they can be edited, hidden, and deleted from their card menu.
 - The icon picker lists every icon the dashboard can serve, with fuzzy

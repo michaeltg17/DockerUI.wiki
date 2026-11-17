@@ -38,7 +38,8 @@ volume mount in `docker-compose.yml`:
       "my-stack": { "Name": "My Stack", "Url": "http://192.168.1.46:3000", "Icon": "custom.png" }
     },
     "Shortcuts": [
-      { "Name": "Home Assistant", "Url": "http://192.168.1.46:8123", "Icon": "home-assistant.svg" }
+      { "Name": "Home Assistant", "Url": "http://192.168.1.46:8123", "Icon": "home-assistant.svg" },
+      { "Name": "Start OBS stream", "Url": "obs://startstream", "Icon": "obs.svg" }
     ],
     "Order": ["my-stack"],
     "Lan": {
