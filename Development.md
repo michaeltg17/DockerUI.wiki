@@ -92,8 +92,13 @@ machine, so the scenarios assert on their own apps, not the full card list.
 GitHub CI (`Dockerfile.ci` → `ci.sh`) runs the same checks as above — API
 Release build, UI lint/type check/build — plus the full e2e suite against
 the runner's Docker daemon, and validates that the production image builds.
-It publishes the `ghcr.io/…/docker-ui:latest` image on merges to `main` and
-creates a GitHub release from the merge PR's title and body.
+After the e2e scenarios it runs the Lighthouse CI audit (`lighthouserc.cjs`)
+against the lighthouse scenario, asserting the category score thresholds and
+core metric budgets (LCP ≤ 2500 ms, TBT ≤ 200 ms, CLS ≤ 0.1, throttled mobile
+profile), and uploads the reports (JSON, HTML and a score summary) as the
+`lighthouse-audit` artifact. It publishes the `ghcr.io/…/docker-ui:latest`
+image on merges to `main` and creates a GitHub release from the merge PR's
+title and body.
 
 ## Repository layout
 
