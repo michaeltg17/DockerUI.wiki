@@ -70,8 +70,9 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   `/api/shortcuts/{name}`); `ShortcutService` keeps the shared code (input
   validation, persistence, post-change broadcast); `ShortcutStore` persists
   the list in the `DockerUI:Shortcuts` section of appsettings.json.
-  `IconsEndpoint` (`GET /api/icons`) lists the icons available to the
-  shortcut icon picker.
+  `IconsEndpoint` (`GET /api/icons`, `GET /api/icons/suggest`) lists the
+  icons available to the icon picker and suggests the one the catalogs
+  resolve for a name/images.
 - **Features/Settings** — `GET /api/settings` (current settings + the
   dashboard's own project name) and `PUT /api/settings/name`.
   `SettingsStore` is the single writer of `appsettings.json`: per-app

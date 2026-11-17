@@ -49,6 +49,7 @@ Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
 | `PUT` | `/api/settings/name` | Rename the dashboard — `{ "name" }`; persisted as `DockerUI:Name` |
 | `GET` | `/api/logs` | The dashboard's own container logs — `{ available, logs }` |
 | `GET` | `/api/icons` | The icon paths the dashboard can serve (`/icons/…`), for the shortcut icon picker |
+| `GET` | `/api/icons/suggest` | The icon the dashboard would auto-resolve for `?name=` (and optional repeated `image=` params) — `{ "icon": "/icons/…" \| null }`, for the picker's Auto button |
 | `POST` | `/api/self/restart` | Restart the dashboard's own container |
 | `POST` | `/api/self/stop` | Stop the dashboard's own container |
 

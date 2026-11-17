@@ -76,7 +76,9 @@ re-fetches the service's page title and favicon.
 - Shortcuts are stored in `appsettings.json` (`DockerUI:Shortcuts`) and show
   up as cards; they can be edited, hidden, and deleted from their card menu.
 - The icon picker lists every icon the dashboard can serve, with fuzzy
-  name-based search and a "None" option.
+  name-based search and a "None" option. An **Auto** button picks the icon
+  the dashboard itself resolves for the name (and the app's container
+  images), using the same catalogs that give app cards their icons.
 
 ## LAN discovery
 
