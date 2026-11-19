@@ -52,7 +52,7 @@ EOF
 
 # the API, from the content root
 ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5099 \
-  dotnet ../api/bin/Release/net10.0/Api.dll
+  dotnet ../api/bin/Release/net11.0/Api.dll 
 ```
 
 `kubectl config view` redacts certificate data, so export the kubeconfig
@@ -68,7 +68,7 @@ running:
 
 ```bash
 dotnet build e2e/DockerUIE2E.slnx
-dotnet e2e/bin/Debug/net10.0/E2E.dll
+dotnet e2e/bin/Debug/net11.0/E2E.dll
 ```
 
 Each scenario under `e2e/scenarios` is its own DockerUI instance (own port,
@@ -105,7 +105,7 @@ title and body.
 ```
 ├── api/                       # .NET solution + build/SDK config
 │   ├── DockerUI.slnx
-│   ├── Directory.Build.props  # net10.0, central package management, analysis
+│   ├── Directory.Build.props  # net11.0, central package management, analysis
 │   ├── Directory.Packages.props
 │   ├── global.json
 │   ├── Api.csproj
