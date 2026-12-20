@@ -11,8 +11,8 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
-| `DockerUI:Apps` | *(none)* | Per-card overrides — a **list** whose entries each name the card by its **card key** in a `Key` member (see [Card keys](#card-keys)), plus `Name`, `Url`, `Icon`, `Hidden`, `Color` (an optional icon-hue override, 0-359 — the app never writes this key, see [App icons](#app-icons)) |
-| `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName` (managed from the UI) |
+| `DockerUI:Apps` | *(none)* | Per-card overrides for any card — a **list** whose entries each name the card by its **card key** in a `Key` member (see [Card keys](#card-keys)), plus `Name`, `Url`, `Icon`, `Hidden`, `Color` (an optional icon-hue override, 0-359 — the app never writes this key, see [App icons](#app-icons)). A shortcut or a discovered service is hidden and named here like a container is |
+| `DockerUI:Shortcuts` | *(none)* | The shortcut cards **you** made — a **list** of `Name`, `Url`, `Icon` entries (managed from the UI). Hiding or renaming one is a per-card setting like any other card's (`DockerUI:Apps`, keyed `Shortcut:<name>`); what a LAN scan discovered is not here, it is observed state (see [LAN discovery](#lan-discovery)) |
 | `DockerUI:Order` | *(none)* | Card keys listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
 | `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks — a list naming each stack by its card key: `{ "Key": "Docker:<project>", "Services": [<service names>] }` (see [Split & join](#split--join)) |
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
@@ -24,10 +24,6 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Auth:MaxLoginAttemptsPerWindow` | `20` | Sign-in attempts one client may make per window before the login route answers 429 |
 | `DockerUI:Auth:LoginRateLimitWindowMinutes` | `5` | The window those attempts are counted in |
 | `DockerUI:DataPath` | *(the application's own directory)* | The directory the dashboard writes its own files to — the session key ring, the credential-fingerprint key, the scratch a settings save uses (see [Files the dashboard writes](#files-the-dashboard-writes)). The settings file itself does not move. The settings file's key or `DockerUI__DataPath`, never both |
-
-`Auth:AdminPasswordHash` — a hash written inside the settings file — **no longer
-exists**: a settings file that still carries it fails the boot with a message
-naming that key. See [Authentication](#authentication) for why.
 
 The container ships with working defaults (`/var/run/docker.sock`, 5 s
 poll). To customize, copy `appsettings.example.json` to `appsettings.json`
@@ -74,18 +70,27 @@ packaged one, so keep the socket path in it (docker mode).
 The dashboard also **writes** this file: card display names, icons, URLs,
 hidden state, shortcuts, the custom order, the dashboard name, and service
 splits are persisted here — each card as an entry naming itself by its card key
-(see [Card keys](#card-keys)). In kubernetes mode it additionally persists, per
-card key, the spec snapshot of each standalone pod (so a stopped pod can be
-recreated) and the pre-stop replica count of each scaled workload (restored on
-start). It also keeps the list of cards it has already shown (`DockerUI:KnownApps`,
-again card keys) so a newly detected one can be tagged **New**. Each
-write is immediately reloaded, so no restart is needed. Icon hues are *not*
-written: a card's default hue is derived from its identity (see
-[App icons](#app-icons)), so the file stays free of them. The dashboard's
-**password** is the one thing this file may never hold, in either direction: the
-settings only say whether a sign-in is needed and which file holds the
-credential, and that file is mounted in read-only and never rewritten (see
+(see [Card keys](#card-keys)). What it *observed* is not: the spec snapshot of
+each standalone pod (so a stopped pod can be recreated), the pre-stop replica
+count of each scaled workload, the list of cards it has already seen (which is
+what makes a later one look **New**), and what a LAN scan found at each endpoint
+all go in `appstate.json`, in the state directory (see
+[Files the dashboard writes](#files-the-dashboard-writes)).
+The line is deliberate: this file is the one you keep in git and read, so what
+lands in it is what you chose. Each write is immediately reloaded, so no restart
+is needed. Icon hues are *not* written: a card's default hue is derived from its
+identity (see [App icons](#app-icons)), so the file stays free of them. The
+dashboard's **password** is the one thing this file may never hold, in either
+direction: the settings only say whether a sign-in is needed and which file holds
+the credential, and that file is mounted in read-only and never rewritten (see
 [Authentication](#authentication)).
+
+| What | Where | Why there |
+| --- | --- | --- |
+| your choices — the order, hidden cards, names, icons and urls, splits, your shortcuts, the dashboard name, the auth mode and which file holds the credential, the state path | `appsettings.json`, wherever you mounted it | it is yours: git-tracked, hand-editable, and a `git diff` of it is a change you made on purpose |
+| what the dashboard observed — the cards it has seen (the baseline behind **New**), a pod's spec snapshot, a workload's pre-stop replica count, what each LAN endpoint served | `appstate.json`, in the state directory | it is the program's, not yours: deleting it costs observations and nothing else |
+| the credential — the password, or its Argon2id hash | the read-only file `Auth:PasswordFile` / `Auth:AdminPasswordHashFile` names | a secret, so it stays out of the file you commit; the app never writes it |
+| what the app regenerates — `auth.key`, the session key ring, the settings-save scratch | the state directory (`DockerUI:DataPath`) | machine-local and replaceable; keeping the key ring is what survives a restart |
 
 The container runs as a non-root user (`dockerui`, uid 1000). The uid
 matches the standard first-user uid on Linux hosts, so an
@@ -105,7 +110,7 @@ unique inside that source.
 | `Docker:<project>:<service>` | one service split out of that stack |
 | `Docker:Container:<container>` | a container with no compose project |
 | `Kubernetes:<namespace>:<kind>:<name>` | a workload or standalone pod |
-| `Shortcut:<name>` | a shortcut the user made or a LAN scan saved |
+| `Shortcut:<name>` | a shortcut you added |
 | `Lan:<host>:<port>` | a discovered service, keyed by the endpoint it opens |
 
 A key is what the settings, the API and the browser all address a card by. The
@@ -129,8 +134,10 @@ back as a card even in principle. The two per-card sections are accordingly
 "AppSplits": [ { "Key": "Docker:my-stack", "Services": [ "db" ] } ]
 ```
 
-`Order` and `KnownApps` hold keys as plain values in a list, which needs no such
-treatment: a value is never split.
+`Order`, and the state file's `KnownApps`, hold keys as plain values in a list, which
+needs no such treatment: a value is never split. The per-card lists in either file (the
+settings' `Apps` and `AppSplits`, the state's `Apps` and `LanCards`) all use the same
+`Key` shape, so there is one rule to learn, not one per file.
 
 An entry that is not a key — a bare `my-stack`, or a section written as a map
 keyed by card name, which is what older versions wrote — fails the boot with a
@@ -179,10 +186,9 @@ volumes:
 file holding a hash.
 
 Read-only is the point. There is no password stored inside the app to change: no
-in-app change-password flow, no hash in the settings file. `Auth:AdminPasswordHash`
-used to keep the hash inside `appsettings.json`, and that file is the one this wiki
-tells you to commit to git — a credential that survives every clone of your repo is
-not a secret. The dashboard says what it decided at every boot:
+in-app change-password flow, and no credential in the settings file — that file is
+the one this wiki tells you to commit to git, and a credential that survives every
+clone of your repo is not a secret. The dashboard says what it decided at every boot:
 
 ```
 Authentication: open, no password is asked for.
@@ -233,7 +239,7 @@ attempt; it refuses the right password too, because what it counts is attempts.
 
 ### Files the dashboard writes
 
-Three things are created in the directory the dashboard keeps its state in — its own
+Four things are created in the directory the dashboard keeps its state in — its own
 directory unless `DockerUI:DataPath` names another one. None of them is published and
 none of them is a credential:
 
@@ -243,6 +249,17 @@ none of them is a credential:
 - `data-protection/` — the ASP.NET Core key ring that signs the session cookie.
   Keeping it is what leaves you signed in across a restart; deleting it ends every
   session.
+- `appstate.json` — what the dashboard **observed**, as opposed to what you chose: the
+  cards it has seen (`KnownApps`, which is what makes a later one look **New**), per
+  card what it measured about it — a kubernetes workload's replica count before its
+  last stop, a standalone pod's spec snapshot — and one `LanCards` record per endpoint
+  a LAN scan reached (its url, page title, favicon). Like the two above it is the
+  program's own file: it is not meant to be edited or committed, deleting it costs the
+  observations and nothing else (the next scan rewrites the records, and the first
+  observation after that is a baseline rather than a change), and a file it cannot read
+  is reported and treated as empty instead of refusing to start. Its per-card lists are
+  the same shape as the settings file's — entries carrying a `Key` value, because a card
+  key can never be a JSON property name.
 - `appsettings.save.tmp` — the scratch a settings save writes its new content into
   before copying it onto `appsettings.json` in place. A rename cannot cross the bind
   mount the settings file usually is, and writing the scratch beside the settings
@@ -393,19 +410,29 @@ generated files.
 ## LAN discovery
 
 The dashboard can discover web services on your LAN on demand: pick **Scan
-LAN** from the dashboard menu and it probes the subnet for open ports, adds
-each found service as a card (a shortcut tagged `lan`), and enriches the card
-with the service's page title and favicon. One service is one card: a host
-answering on two probed ports gives two cards, keyed and named by the endpoint
+LAN** from the dashboard menu and it probes the subnet for open ports, records
+each service it reached, and adds it as a card carrying that service's page
+title and favicon. One service is one card: a host
+answering on two probed ports gives two cards, keyed by the endpoint
 each one opens (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`) - the bare
-address as the name for an ordinary web port (80, 443) and `address:port` for any
+address as the display name's base for an ordinary web port (80, 443) and `address:port` for any
 other, so two services on one host are never collapsed into one card that lost the
 second. A scan skips an
-endpoint a card already opens, which is why re-scanning does not duplicate
+endpoint a card already opens — a container's published port, or a shortcut you
+saved that opens it — which is why re-scanning does not duplicate
 anything it found before - and why it does not skip a second service just
-because it lives on a host that already has a card. Scanned cards persist like
-any other shortcut, so they survive a reload; each also offers a **Rescan**
-action to re-fetch its title and favicon.
+because it lives on a host that already has a card. If that shortcut or container goes away,
+the next scan discovers the endpoint again.
+
+What a scan *saw* is recorded in `appstate.json` (one `LanCards` entry per endpoint: its
+url, the page title, its favicon), not in `appsettings.json`: the scan is the dashboard
+looking at your network, and that file is only ever what you wrote. What you *choose*
+about a discovered card is an ordinary per-card setting - hide it, rename it, give it an
+icon or a url, place it in the order (`DockerUI:Apps` keyed by that `Lan:` key, plus
+`DockerUI:Order`) - and it survives the next scan, because a scan rewrites the record and
+never touches your choice. A discovered card has no Delete action for the same reason
+there is no record of it to delete: hide it, or it comes back with the endpoint. A card's
+**Rescan** action re-fetches what that one endpoint shows.
 
 Discovery is configured under `DockerUI:Lan`:
 

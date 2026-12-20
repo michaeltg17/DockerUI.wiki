@@ -74,8 +74,9 @@ uses, so the UI treats both backends identically.
 ServiceAccount with the RBAC the dashboard needs (list/read pods,
 workloads, services and replica sets; create/delete pods for standalone
 pod start/restart; read pod logs; patch workloads and their scale
-subresources), the deployment, and a ClusterIP service. In-cluster, no
-kubeconfig is needed — the ServiceAccount token is used automatically:
+subresources), the deployment, a small volume for its state directory, and
+a ClusterIP service. In-cluster, no kubeconfig is needed — the
+ServiceAccount token is used automatically:
 
 ```bash
 kubectl apply -f kubernetes/manifest.yaml

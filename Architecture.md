@@ -25,7 +25,8 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 ## api (Api project)
 
 - **Domain/** — shared model types: `AppDto` / `AppState` / `AppSource` /
-  `AppServiceDto` and `Shortcut` (with its `Source` well-known values).
+  `AppServiceDto` and `Shortcut` (the link a person typed: name, url, icon —
+  nothing a LAN scan observed belongs in it).
   `AppKey` is the card-key grammar: the source-prefixed identity every route,
   setting and hub message addresses a card by (`Docker:<project>`,
   `Docker:<project>:<service>`, `Docker:Container:<name>`,
@@ -79,11 +80,15 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
     bind mount (e.g. Docker Desktop).
   - `Hubs/AppsHub` — the `AppAppsHub` SignalR hub mapped at
     `/api/apps/hub`; server → client only (`appsUpdated`).
-- **Features/Shortcuts** — user-defined link cards. `Endpoints/` holds one
+- **Features/Shortcuts** — the link cards **a person typed**. `Endpoints/` holds one
   class per endpoint (GET/POST `/api/shortcuts`, PUT/DELETE
   `/api/shortcuts/{name}`); `ShortcutService` keeps the shared code (input
   validation, persistence, post-change broadcast); `ShortcutStore` persists
-  the list in the `DockerUI:Shortcuts` section of appsettings.json.
+  the list in the `DockerUI:Shortcuts` section of appsettings.json — name, url
+  and icon only. Hiding, renaming, re-iconing or ordering such a card is the same
+  per-card setting any other card's has (`DockerUI:Apps`, keyed `Shortcut:<name>`),
+  and `AppService.BuildShortcutApps` merges that intent in when it builds the cards.
+  What a LAN scan observed is not a shortcut: it is a record in `appstate.json`.
   `IconsEndpoint` (`GET /api/icons`, `GET /api/icons/suggest`) lists the
   icons available to the icon picker and suggests the one the catalogs
   resolve for a name/images.
@@ -93,17 +98,28 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   overrides, hidden state, the custom order, and the dashboard name, each
   write serialized and followed by an `IConfigurationRoot.Reload()`. Every
   per-card section is keyed by card key, and `DockerUISettingsValidator` rejects
-  a file that carries a bare app name in `Apps`, `AppSplits`, `Order` or
-  `KnownApps`, naming the section and the entry: reading such an entry silently
+  a file that carries a bare app name in `Apps`, `AppSplits` or
+  `Order`, naming the section and the entry: reading such an entry silently
   would drop a hidden card, a pinned order or a color without a word.
+- **Settings/** also owns the second file. `AppStateStore` (with the
+  `ObservedState` / `ObservedCard` / `ObservedLanCard` model) is the single
+  owner of `appstate.json`: `KnownApps` (the baseline for the **New** badge,
+  advanced when a snapshot is listed), the kubernetes spec snapshots and
+  pre-stop replica counts, and one `LanCards` record per LAN endpoint a scan
+  reached. It keeps the file in memory and re-reads it when it changes on disk —
+  a kubernetes API write, or another process restoring a backup. `CardEntries` is
+  the traversal both files' per-card lists share: they are lists whose entries
+  carry a `Key` value, never objects named by a key, because the configuration
+  system splits JSON property names on ':'.
 - **Features/Lan** — `LanScanner` probes a subnet over TCP and browses mDNS
   (`_http._tcp` / `_https._tcp`), yielding one finding per *open endpoint*: a
   host answering on two probed ports is two services, not one; `LanEnricher`
   fetches a service's page
   title and favicon; `LanService` orchestrates a scan (dedupe by the endpoint a
-  card would open rather than by a title, persist as
-  `lan` shortcuts, broadcast). Endpoints: `POST /api/lan/scan`,
-  `POST /api/lan/rescan?name=`.
+  card would open rather than by a title, skip an endpoint a container's mapping
+  or a saved shortcut already opens, record what each endpoint shows under
+  `LanCards` in `appstate.json`, broadcast). Endpoints: `POST /api/lan/scan`,
+  `POST /api/lan/rescan?app=`.
 - **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
   restart or stop the dashboard's own app: its container in docker mode
   (located by `OwnContainer` among the running containers), its pod in
@@ -147,12 +163,13 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   record, bound via `IOptionsMonitor`), its startup
   `DockerUISettingsValidator`, plus `AppUserSettings`, `AppIconMapping`,
   `LanSettings`, `KubernetesSettings`, and `AuthSettings` / `AuthMode` — which
-  hold the mode and the *paths* of the credential, never the credential: an
-  `Auth:AdminPasswordHash` value in the settings file is rejected by name,
-  because that file is meant to be committed. The validator also resolves the
-  contradictions (an `Open` mode next to a credential, both credential keys at
-  once) and the closed default (password mode with no credential is a boot
-  failure).
+  hold the mode and the *paths* of the credential, never the credential: that
+  file is meant to be committed, and a credential in it survives every clone.
+  The validator also resolves the contradictions (an `Open` mode next to a
+  credential, both credential keys at once, `DataPath` set in the file and in
+  the environment at once) and the closed default (password mode with no
+  credential is a boot failure). A key this build stopped reading is not an
+  error: it is inert.
 - **Exceptions/** — `DockerUIException` (base, → 500),
   `DaemonUnavailableException` and `KubernetesUnavailableException` (→ 503),
   `NotFoundException` (→ 404), `ConflictException` (→ 409),
@@ -185,6 +202,75 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   and the SPA fallback (which is also the fallback *authorization* policy, so a
   path nobody maps still asks for a session before it answers with the SPA
   document).
+
+## Names and card keys (the domain model)
+
+Everything that refers to a card — the api routes, the SignalR messages, the
+settings, the state file and the ui — uses the same names. Those names come from
+the backend, so it is worth being exact about which of them a restart keeps.
+
+**Docker.** A *stack* is the compose project: the `com.docker.compose.project`
+label the daemon stores, which is the directory name of the compose file unless a
+`name:` in that file or `-p` on the command line says otherwise. A *service* is
+what you wrote under `services:` in `compose.yaml`; its name comes from the
+`com.docker.compose.service` label. One container per service is one card
+(`Docker:<project>:<service>`); a stack with no service label on its containers,
+or whose containers have no name, is a single card (`Docker:<project>`). A
+*container's own name* is not a card identity — that is what
+`Docker:Container:<name>` is for, and the dashboard uses it only when no stack or
+service name is available.
+
+| Name | Changes when… |
+|---|---|
+| stack (project) name | you rename the compose file's directory, add or change a `name:`, or deploy with a different `-p` |
+| service name | you edit `compose.yaml` |
+| container name | the service is scaled (`-2`, `-3`…) or you set a `container_name:` |
+| container id | **every** recreate — `docker compose up -d`, `docker pull`, a restart. It is never part of a key |
+| image name | you update the image — and two services can share one image, so it identifies nothing on its own |
+
+So the pair that survives is (project, service): it is what your compose file
+says, and it is what the card is keyed by.
+
+**Kubernetes.** A card is a *workload*: the namespace and the kind and name of
+the controller the pod belongs to (`Kubernetes:<namespace>:<Kind>:<name>`) — the
+deployment you wrote, not a pod the ReplicaSet created. The kinds the dashboard
+recognises are `Deployment`, `StatefulSet`, `DaemonSet`, `Job`, `CronJob` and a
+bare `Pod`; anything else is reported by its actual kind, or falls back to the
+pod itself, because a pod is not a typo for some owner you forgot to look up.
+
+| Name | Changes when… |
+|---|---|
+| namespace | you move the workload |
+| kind | you change what you deploy — a Deployment and a StatefulSet are different cards |
+| workload name | you edit the manifest |
+| pod name | **almost always**: a Deployment's pods are `<name>-<random>` and a new ReplicaSet brings new ones. A StatefulSet's are `<name>-0`, `-1`… and do come back with the same names |
+| pod uid | every recreate, like a container id. Never part of a key |
+
+That difference is why the state file exists: a standalone pod's card can be
+gone while you are looking away, so its spec is snapshotted when it is first
+seen and used to recreate it, and a scaled workload's replica count is remembered
+before a stop so the next start can restore it.
+
+**A shortcut and a discovered service.** A shortcut is a link you typed, so its
+name is the only thing it has: `Shortcut:<name>` — which is why renaming a
+shortcut changes its key and its settings. A service a LAN scan reached is
+identified by the endpoint it answers on — `Lan:<host>:<port>` — because two
+services on one machine are two services, and no name it publishes is stable
+enough to key on.
+
+**Why the prefix and the separator.** A bare name is not unique: `ui` may be a
+compose service, a namespace in a cluster, and something you typed yourself. A key
+says which of those it is, so the same word can appear three times without one
+setting landing on the wrong card. `:` is the separator because no part of a
+Docker or Kubernetes name contains it, and a shortcut name may: an entry whose key
+holds a separator is stored as a list item carrying a `Key` value, never as a
+property named by the key.
+
+**What this is not for.** These names are the dashboard's, not yours to keep —
+they are read from the backend, they are what the settings and state files store,
+and they are what the API and the hub speak. `AppDto` separates what a name was
+used for: `Key` (the identity, the only unique one), `Name` (what the runtime or
+you call it) and `DisplayName` (what the card is titled).
 
 ## App icons
 
