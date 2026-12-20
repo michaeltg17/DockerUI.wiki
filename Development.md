@@ -110,8 +110,8 @@ against the lighthouse scenario, asserting the category score thresholds and
 core metric budgets (LCP ≤ 2500 ms, TBT ≤ 200 ms, CLS ≤ 0.1, throttled mobile
 profile), and uploads the reports (JSON, HTML and a score summary) as the
 `lighthouse-audit` artifact. A push to `main` also publishes the image
-(`ghcr.io/…/docker-ui:latest`, the merge's sha, and the version tag of a release)
-and creates the GitHub release — see below.
+(`ghcr.io/…/docker-ui:latest`, plus the version tag of a release) and creates the
+GitHub release — see below.
 
 ## Releases and beta builds
 
@@ -121,11 +121,21 @@ reports and what the dashboard menu shows), and the release job reads the same
 line to decide what to publish.
 
 **A release is a merge that bumps the version.** Merging to `main` publishes
-`ghcr.io/michaeltg17/docker-ui:<version>` plus `:latest` and the merge-sha tag,
-and creates the GitHub Release `v<version>` — whose notes are the `## Changes`
-section of the merged PR, copied verbatim. A merge that does not bump the version
-still publishes `:latest` and its sha tag, and creates **no** release. So the
-version is bumped in the PR that should ship, and in no other PR.
+`ghcr.io/michaeltg17/docker-ui:<version>` plus `:latest`, and creates the GitHub
+Release `v<version>` — whose notes are the `## Changes` section of the merged PR,
+copied verbatim. A merge that does not bump the version moves `:latest` and
+creates **no** release. So the version is bumped in the PR that should ship, and
+in no other PR.
+
+**There are no sha tags.** Before the version existed, every merge was published
+as `:d426518`; what ships now is `:<version>`, `:<version>-beta.N` and `:latest`.
+A build you cannot name is a build you cannot decide about. The commit is still
+identified exactly: every release page carries the **digest**-pinned reference
+(`docker pull ghcr.io/…@sha256:…`), which is what an operator keeps when "the same
+bytes next month" matters. There are no release *assets* either — the artifact is
+the OCI image in GHCR, and GHCR is not the release's asset list (a terminal app
+like keepassxc-mcp attaches its binaries here; this app has none). That is why the
+release page carries the tag and the digest as text instead.
 
 **A beta is a version for a commit you have not merged.**
 
@@ -134,15 +144,17 @@ git push origin dev:beta            # works from any branch, and before beta.yml
 gh workflow run beta.yml --ref dev  # once beta.yml exists on the default branch
 ```
 
-The beta workflow refuses unless the `build` job is green on that exact commit
-(third-party checks like the secret scanner do not gate it), then *reserves the
-tag* `v<version>-beta.N` before anything builds — creating the git ref is the
-authoritative free-name probe, because GitHub reserves the tag names of deleted
-releases forever — and publishes `docker-ui:<version>-beta.N`, built with exactly
-that version through the Dockerfile's `VERSION` build arg, together with a GitHub
-*prerelease* carrying the same notes. `latest` and the sha tags are untouched, so
-a deployment opts into a beta by pinning that one tag; the dashboard menu then
-confirms which build is actually serving.
+The beta workflow refuses unless CI is green on that exact commit — the `build`
+job succeeded *and* no check on it is red, because a red secret-scanner or
+quality-gate check is somebody saying something is wrong, and the answer is to fix
+it or mark it a false positive at the source, not to skip it here. It then
+*reserves the tag* `v<version>-beta.N` before anything builds — creating the git
+ref is the authoritative free-name probe, because GitHub reserves the tag names of
+deleted releases forever — and publishes `docker-ui:<version>-beta.N`, built with
+exactly that version through the Dockerfile's `VERSION` build arg, together with a
+GitHub *prerelease* carrying the same notes. `latest` and the version tags are
+untouched, so a deployment opts into a beta by pinning that one tag; the dashboard
+menu then confirms which build is actually serving.
 
 Two facts the flow leans on, so a tag never gets lost:
 
