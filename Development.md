@@ -95,12 +95,25 @@ own `appsettings.json`) plus demo stacks:
 - `legacy-card-names` (5023) — a settings file written by an older build, whose
   cards were named instead of keyed: the boot refuses it and names the section,
   the entries and the key grammar
+- `broken-card-settings` (5024) — the same sections in the current shape but with
+  bad entries (no key, a bare app name, one card twice, a hue out of range, an
+  empty service name): the boot refuses the file and every message names the entry
+  it means and what to write instead
+- `state-path` (5025) — `DataPath` points at a volume the image pre-creates: the
+  state is written under that path and not next to the application, and a settings
+  save still works with its temporary file in the state directory
+- `state-path-unwritable` (5026) — the state directory cannot be written by the
+  dashboard's user: the boot refuses and names the path and the setting
+- `state-path-conflict` (5027) — the state directory set in the settings file *and*
+  as `DockerUI__DataPath`: the boot refuses the pair
 
 The scenarios bind-mount their `appsettings.json`, and the dashboard rewrites it
 while they run, so a finished run leaves those fixtures modified. `git checkout
 -- e2e/scenarios/<name>/appsettings.json` before the next run: a leftover icon
 override or pinned order reads as a failing test, and the fixture it fails on is
-not the one under review.
+not the one under review. Check the direction of that diff before you run it — a
+baseline you edited for the feature under review is not run output, and reverting
+it ships a fixture the current build refuses to boot.
 
 The `lighthouse/` scenario at the repo root (5015) is the same kind of
 standalone instance (own `appsettings.json`, own demo stacks), but the e2e

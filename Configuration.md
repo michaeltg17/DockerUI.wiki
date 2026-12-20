@@ -23,6 +23,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Auth:SessionLifetimeDays` | `7` | How long a signed-in browser stays signed in (1-365, sliding) |
 | `DockerUI:Auth:MaxLoginAttemptsPerWindow` | `20` | Sign-in attempts one client may make per window before the login route answers 429 |
 | `DockerUI:Auth:LoginRateLimitWindowMinutes` | `5` | The window those attempts are counted in |
+| `DockerUI:DataPath` | *(the application's own directory)* | The directory the dashboard writes its own files to — the session key ring, the credential-fingerprint key, the scratch a settings save uses (see [Files the dashboard writes](#files-the-dashboard-writes)). The settings file itself does not move. The settings file's key or `DockerUI__DataPath`, never both |
 
 `Auth:AdminPasswordHash` — a hash written inside the settings file — **no longer
 exists**: a settings file that still carries it fails the boot with a message
@@ -230,11 +231,11 @@ per `Auth:LoginRateLimitWindowMinutes` (default 20 per 5 minutes). Past the limi
 the login route answers 429 without spending another Argon2id verification on the
 attempt; it refuses the right password too, because what it counts is attempts.
 
-### Session files the dashboard writes
+### Files the dashboard writes
 
-Two things are created in the directory the dashboard keeps its state in (today
-its own directory; `DataPath` once the state path is configurable). Neither is
-published and neither is a credential:
+Three things are created in the directory the dashboard keeps its state in — its own
+directory unless `DockerUI:DataPath` names another one. None of them is published and
+none of them is a credential:
 
 - `auth.key` — the key credential fingerprints are computed with. Generated at
   first boot, mode `0600`, kept. A plain digest of a low-entropy password would be
@@ -242,6 +243,32 @@ published and neither is a credential:
 - `data-protection/` — the ASP.NET Core key ring that signs the session cookie.
   Keeping it is what leaves you signed in across a restart; deleting it ends every
   session.
+- `appsettings.save.tmp` — the scratch a settings save writes its new content into
+  before copying it onto `appsettings.json` in place. A rename cannot cross the bind
+  mount the settings file usually is, and writing the scratch beside the settings
+  file would need that mount's *directory* writable; the state directory is why a
+  read-only settings mount stays a possible deployment. It is deleted afterwards.
+
+`DockerUI:DataPath` is what decides where those live, and it is worth setting to a
+path you mount — the image creates and owns `/var/lib/dockerui` for exactly that:
+
+```json
+"DataPath": "/var/lib/dockerui"
+```
+
+Unset, the state stays inside the container, so an update signs everyone out. A named
+volume works at that path only because the image creates it first: a volume mounted
+at a path the image never had comes up root-owned, and the dashboard runs as
+`1000`. An unwritable state directory is a **boot error naming the path** — a
+dashboard that quietly cannot write its state is a dashboard that signs everyone out
+on every restart and nobody notices.
+
+Set it in the settings file **or** as `DockerUI__DataPath`, never both: the setting
+decides which mount the state lands in, and the mount is not visible in the file, so
+the boot refuses the pair rather than picking a winner. It is read at boot only —
+changing it means restarting the container. The settings file itself does not move
+with it: it stays where you mounted it, because that mount is how you keep it under
+version control.
 
 The cookie itself is `dockerui.auth`: HttpOnly, `SameSite=Strict`, secure whenever
 the request was https. `/health/live` and `/health/ready` never ask for a session,
