@@ -12,6 +12,11 @@
   even when the dashboard is long enough to scroll).
 - The dashboard's own container is detected automatically and hidden by
   default (it never appears as a card).
+- Two cards can legitimately have the same title - a shortcut named after a
+  stack, the same workload name in two namespaces, the same service name in two
+  projects. Both are shown, and both print what distinguishes them (their card
+  key) under the title, so nothing is merged or silently dropped. See
+  [Card keys](Configuration#card-keys).
 
 ## Live state
 
@@ -34,29 +39,32 @@ are disabled when they would be a no-op.
 
 A compose stack's services can be split out into their own cards: **Split**
 in the stack card's menu, then pick the service. The service becomes its own
-card named `stack-service` (e.g. `my-stack-nginx`) with its own start/stop
-and logs, while the stack card keeps the remaining services (already split
-ones are listed checked in the Split submenu). **Join** on a part card merges
-it back into the stack. Splitting the last remaining service hides the stack
+card, titled with its service name (`nginx`) and identified as
+`Docker:my-stack:nginx`, with its own start/stop and logs, while the stack
+card keeps the remaining services (already split ones are listed checked in the
+Split submenu). **Join** on a part card merges it back into the stack.
+Splitting the last remaining service hides the stack
 card; joining brings it back. The split is persisted in `appsettings.json`
 (`DockerUI:AppSplits`), so it survives restarts.
 
 ## Search
 
-The search box in the header filters the visible cards by name as you type; a
+The search box in the header filters the visible cards as you type - by title,
+by the name the runtime reports, or by the card key (typing `nginx` finds the
+split part, typing `Kubernetes:logging` narrows to one namespace). A
 clear (×) button appears while a query is present.
 
 ## Card order
 
 Cards can be reordered by dragging (a drop indicator shows the landing spot).
-The order is persisted in `appsettings.json` (`DockerUI:Order`) and survives
-restarts; apps not in the list follow alphabetically.
+The order is persisted in `appsettings.json` (`DockerUI:Order`, as card keys)
+and survives restarts; cards not in the list follow alphabetically.
 
 ## App menu (per card)
 
 - **Edit** — change the app's display name, icon (via the icon picker), and
-  URL; empty fields fall back to the resolved defaults. Persisted under
-  `DockerUI:Apps.<name>`.
+  URL; empty fields fall back to the resolved defaults. Persisted as that card's
+  entry in the `DockerUI:Apps` list (the entry whose `Key` is the card's key).
 - **Start / Stop / Restart** — see above (stacks and containers only).
 - **Split** (stacks with more than one service) / **Join** (split parts) —
   see [Split & join](#split--join).
@@ -91,7 +99,10 @@ re-fetches the service's page title and favicon.
 
 - **Scan LAN** (dashboard menu) probes the configured subnet for open web
   ports (and browses mDNS) and adds each found service as a card, enriched
-  with the service's page title and favicon.
+  with the service's page title and favicon. A host serving two probed ports
+  gives two cards, and a host that already has a card is not skipped - the
+  scan compares endpoints, not titles, so a second service on a known host is
+  still found.
 - The scan shows a persistent notification with a spinner until it finishes,
   then a summary of what was found/added.
 - LAN cards persist like shortcuts; **Rescan** on a card re-fetches its

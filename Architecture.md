@@ -6,8 +6,10 @@ One container, two runtimes: an ASP.NET Core 10 minimal API that owns the
 container-runtime integration and serves a static React SPA. No database —
 the runtime (the Docker daemon, or a Kubernetes API server in kubernetes
 mode) is the source of truth, polled every few seconds, and
-`appsettings.json` holds everything user-configurable (shortcuts, per-app
-overrides, order, name, LAN settings) and is both read and written at
+`appsettings.json` holds everything user-configurable (shortcuts, per-card
+overrides in lists whose entries carry their card key, order, name, LAN
+settings) and is both read and
+written at
 runtime.
 
 ```
@@ -24,11 +26,23 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 
 - **Domain/** — shared model types: `AppDto` / `AppState` / `AppSource` /
   `AppServiceDto` and `Shortcut` (with its `Source` well-known values).
+  `AppKey` is the card-key grammar: the source-prefixed identity every route,
+  setting and hub message addresses a card by (`Docker:<project>`,
+  `Docker:<project>:<service>`, `Docker:Container:<name>`,
+  `Kubernetes:<ns>:<Kind>:<name>`, `Shortcut:<name>`, `Lan:<host>:<port>`),
+  plus the parse/build helpers the runtimes and the settings validator use.
+  `AppDto` separates the three things a name was used for: `Key` (the identity,
+  the only unique one), `Name` (what the runtime or the user calls it) and
+  `DisplayName` (what the card is titled).
 - **Features/Apps**
   - `Endpoints/` — one class per endpoint: `GET /` (list), `GET /hidden`,
-    `POST {name}/start|stop|restart`, `GET {name}/logs`, `PUT /order`,
-    `PUT {name}/visibility`, `PUT {name}/settings`. Route values are
-    validated by `AppNameValidator` (400 on garbage). `AppsEndpointsBroadcast`
+    `POST /start|/stop|/restart`, `GET /logs`, `PUT /order`,
+    `PUT /visibility`, `PUT /settings`, `POST /split`, `POST /join` — a card is
+    addressed by its key in the `app` **query parameter** (names may contain
+    `/`, `#` or `:`, so nothing about a card travels as a path segment). The
+    query value is checked by `AppKeyValidator`: an empty value, a traversal
+    marker or a bare app name is a 400 that names the grammar.
+    `AppsEndpointsBroadcast`
     is the shared "rebuild the list and re-broadcast over the hub" step.
   - `AppService` — the shared app operations: building the full app list
     (runtime apps plus shortcuts) and resolving an app (stack, container,
@@ -75,14 +89,21 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   resolve for a name/images.
 - **Features/Settings** — `GET /api/settings` (current settings + the
   dashboard's own project name) and `PUT /api/settings/name`.
-  `SettingsStore` is the single writer of `appsettings.json`: per-app
+  `SettingsStore` is the single writer of `appsettings.json`: per-card
   overrides, hidden state, the custom order, and the dashboard name, each
-  write serialized and followed by an `IConfigurationRoot.Reload()`.
+  write serialized and followed by an `IConfigurationRoot.Reload()`. Every
+  per-card section is keyed by card key, and `DockerUISettingsValidator` rejects
+  a file that carries a bare app name in `Apps`, `AppSplits`, `Order` or
+  `KnownApps`, naming the section and the entry: reading such an entry silently
+  would drop a hidden card, a pinned order or a color without a word.
 - **Features/Lan** — `LanScanner` probes a subnet over TCP and browses mDNS
-  (`_http._tcp` / `_https._tcp`); `LanEnricher` fetches a service's page
-  title and favicon; `LanService` orchestrates a scan (dedupe, persist as
+  (`_http._tcp` / `_https._tcp`), yielding one finding per *open endpoint*: a
+  host answering on two probed ports is two services, not one; `LanEnricher`
+  fetches a service's page
+  title and favicon; `LanService` orchestrates a scan (dedupe by the endpoint a
+  card would open rather than by a title, persist as
   `lan` shortcuts, broadcast). Endpoints: `POST /api/lan/scan`,
-  `POST /api/lan/rescan/{name}`.
+  `POST /api/lan/rescan?name=`.
 - **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
   restart or stop the dashboard's own app: its container in docker mode
   (located by `OwnContainer` among the running containers), its pod in
@@ -171,9 +192,9 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 nothing matches, the UI's `AppIcon` renders the app's initials on a colored
 background.
 
-1. **`DockerUI:Apps.<name>.Icon`** — a per-stack override in appsettings.json
-   (or set via **Edit** in the UI), keyed by the app's *name*: this stack
-   gets this icon, whatever runs in it. Any URL or data URI.
+1. **The `Icon` of the card's `DockerUI:Apps` entry** (the entry whose `Key` is the card's
+   key) in appsettings.json, or set via **Edit** in the UI: that card gets this icon,
+   whatever runs in it. Any URL or data URI.
 2. **The `dockerui.icon` container label** — the same per-stack override, but
    declared on a container in the stack's own `docker-compose.yml`, so it
    travels with the stack. First non-empty label across the stack's
@@ -190,7 +211,7 @@ background.
    embedded in the assembly: container image → icon file served at
    `/icons/`. Same image matching as 3.
 6. **Initials fallback** — no icon from any source; the background hue is
-   `AppCatalog.IconHue(source, name)`: a hash of the card's source and name,
+   `AppCatalog.IconHue(source, key)`: a hash of the card's source and card key,
    so the same card always gets the same color without storing anything (see
    [Configuration](Configuration.md#app-icons)).
 
@@ -206,16 +227,26 @@ image happens to be recognized first (5).
 - `src/app` — shell: providers (React Query, error boundary, notifications,
   document title) and a single-route router (`/` → `AppsPage`).
 - `src/features/apps`
+  - `types.ts` — the `App` shape as the API sends it: `key` (the card's
+    identity), `name` (what the runtime or the user calls it) and
+    `displayName` (the title shown). Only `key` is used to look a card up.
+  - `card-key.ts` — `duplicateTitleKeys(apps)` (which titles appear on more
+    than one card) and `describeCardKey(key)` (the readable form printed as that
+    card's subtitle). Nothing is hidden when two cards share a title; they are
+    labelled instead.
   - `api/` — thin typed wrappers, one module per endpoint (apps, actions,
-    order, visibility, settings, shortcuts, LAN, self, logs, icons).
-  - `hooks/` — `use-apps` (query + start/stop/restart mutations),
+    order, visibility, settings, shortcuts, LAN, self, logs, icons). A card is
+    passed as `?app=<key>`; a shortcut record as `?name=<name>`.
+  - `hooks/` — `use-apps` (query + start/stop/restart mutations, keyed by card
+    key),
     `use-apps-hub` (SignalR connection that writes `appsUpdated` payloads
     straight into the React Query cache and invalidates after reconnects),
     `use-shortcuts`, `use-lan`, `use-logs`, `use-settings`,
     `use-rename-dashboard`.
-  - `components/` — `apps-grid` (drag-and-drop ordering with a drop
+  - `components/` — `apps-grid` (drag-and-drop ordering by card key, with a drop
     indicator), `app-card` (state badge, progress bar, per-card context
-    menu), `app-icon`, `dashboard-menu` (the dashboard-level context menu),
+    menu, and the key subtitle when its title is duplicated), `app-icon`,
+    `dashboard-menu` (the dashboard-level context menu),
     and the dialogs: `shortcut-dialog`, `edit-app-dialog`, `rename-dialog`,
     `logs-dialog`, `hidden-apps-dialog`, `icon-picker-dialog`.
 - `src/features/auth` - the session gate. `use-auth` is a zustand store with

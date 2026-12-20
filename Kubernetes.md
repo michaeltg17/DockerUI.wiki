@@ -38,7 +38,7 @@ Set `DockerUI:Backend` to `kubernetes`; the daemon socket is then ignored:
 - **The url** comes from a matching service: a NodePort (reachable on the
   dashboard's base host) first, then a LoadBalancer ingress host; a
   ClusterIP-only service yields no link. The url is only shown while a pod
-  of the app is running; a per-app `Url` override always wins.
+  of the app is running; a per-card `Url` override always wins.
 - **Self-app** — when the dashboard runs in the cluster, it finds its own
   pod by hostname and hides its card like the Docker backend hides its own
   container.
@@ -53,8 +53,11 @@ Set `DockerUI:Backend` to `kubernetes`; the daemon socket is then ignored:
 | **Logs** | The newest running pod's logs | Same | The pod's logs (empty while it is not in the cluster) |
 
 A stopped standalone pod is no longer in the cluster, so its card is gone —
-but its spec snapshot stays in `appsettings.json`, and starting it by name
-recreates it. A workload's stop/start and a DaemonSet's marker are applied
+but its spec snapshot stays in `appsettings.json` (under the pod's card key,
+`Kubernetes:<namespace>:Pod:<name>`), and starting it by that key recreates it.
+Two pods with the same name in two namespaces have separate snapshots, so one
+can be recreated without reading the other's spec. A workload's stop/start and a
+DaemonSet's marker are applied
 as merge patches, so they cannot lose a race with the controller's status
 updates.
 

@@ -22,38 +22,61 @@ that issued it). See [Authentication](Configuration#authentication) in the wiki.
 
 ## Apps (`/api/apps`)
 
+A card is addressed by its **card key**, never by a name: two cards can share a
+title (a shortcut named like a stack, the same workload in two namespaces), so a
+name cannot say which card is meant. Keys travel as the `app` **query parameter**
+— a name may contain a slash or a colon, which a path segment handles badly.
+
+| Key | Card |
+| --- | --- |
+| `Docker:<project>` | a compose stack |
+| `Docker:<project>:<service>` | one service split out of that stack |
+| `Docker:Container:<container>` | a container with no compose project |
+| `Kubernetes:<namespace>:<kind>:<name>` | a workload or standalone pod (`kind` as the API spells it: `Deployment`, `StatefulSet`, `DaemonSet`, `Pod`) |
+| `Shortcut:<name>` | a shortcut the user made or a service a LAN scan saved |
+| `Lan:<host>:<port>` | a discovered service, keyed by the endpoint it opens |
+
+An `app` value that is not one of these — a bare `my-stack` from an older
+settings file, say — is answered with 400 and the grammar, never by guessing a
+card.
+
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/apps` | List all apps (stacks, standalone containers, shortcuts, LAN services) as `AppDto` objects |
 | `GET` | `/api/apps/hidden` | List the hidden apps |
-| `POST` | `/api/apps/{name}/start` | Start all stopped containers of the app |
-| `POST` | `/api/apps/{name}/stop` | Stop all running containers of the app |
-| `POST` | `/api/apps/{name}/restart` | Restart all running containers of the app |
-| `GET` | `/api/apps/{name}/logs` | Recent stdout/stderr of the app's containers, headed per container; returns `{ logs }` |
-| `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["a", "b"] }`; an empty list removes it |
-| `PUT` | `/api/apps/{name}/visibility` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
-| `PUT` | `/api/apps/{name}/settings` | Set display name, icon, and URL overrides — `{ "displayName", "icon", "url" }`; empty values clear the override |
-| `POST` | `/api/apps/{name}/split` | Split services of a compose stack into their own cards — `{ "services": ["..."] }`; persisted in `DockerUI:AppSplits` |
-| `POST` | `/api/apps/{name}/join` | Join a split part (`stack-service`) back into its stack |
+| `POST` | `/api/apps/start?app=<key>` | Start all stopped containers of the app |
+| `POST` | `/api/apps/stop?app=<key>` | Stop all running containers of the app |
+| `POST` | `/api/apps/restart?app=<key>` | Restart all running containers of the app |
+| `GET` | `/api/apps/logs?app=<key>` | Recent stdout/stderr of the app's containers, headed per container; returns `{ logs }` |
+| `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["<key>", "…"] }`; an empty list removes it |
+| `PUT` | `/api/apps/visibility?app=<key>` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
+| `PUT` | `/api/apps/settings?app=<key>` | Set display name, icon, and URL overrides of a runtime card — `{ "displayName", "icon", "url" }`; empty values clear the override |
+| `POST` | `/api/apps/split?app=<key>` | Split services of a compose stack into their own cards — `{ "services": ["…"] }`; persisted in `DockerUI:AppSplits` |
+| `POST` | `/api/apps/join?app=<key>` | Join a split part back into its stack |
 
-`AppDto` is `{ name, displayName, icon, state: "running" \| "stopped", url,
-services: [{ name, containerId, image, isRunning }], source: "docker" \|
-"shortcut" \| "lan", color, splitFrom, splitServices }`, where
-`splitFrom` is the stack a split part was split from (null otherwise),
-`splitServices` the services split out of a stack card (empty otherwise), and
-`color` the card's icon hue (0-359): the `DockerUI:Apps.<name>.Color`
-override when the settings carry one, otherwise a hue derived from `source`
-and `name`.
-Route values are validated (400 on garbage like path separators).
+`AppDto` is `{ key, name, displayName, icon, state: "running" \| "stopped",
+url, services: [{ name, containerId, image, isRunning }], source: "docker" \|
+"shortcut" \| "lan", color, splitFrom, splitServices }`. `key` is the card's
+identity above and the only member that is unique; `name` is what the runtime or
+the user calls the card, `displayName` what the grid titles it — neither is ever
+used to look anything up. `splitFrom` is the stack a split part was split from
+(null otherwise), `splitServices` the services split out of a stack card (empty
+otherwise), and `color` the card's icon hue (0-359): the `Color` member of the
+card's `DockerUI:Apps` entry when the settings carry one, otherwise a hue
+derived from `source` and `key`.
 
 ## Shortcuts (`/api/shortcuts`)
+
+Shortcuts are records named by the user, so these routes keep the **name** — the
+name is the record's key inside `DockerUI:Shortcuts`, and it also forms the card
+key (`Shortcut:<name>`) the app routes above use.
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/shortcuts` | List shortcuts |
 | `POST` | `/api/shortcuts` | Create a shortcut (`{ name, url, icon? }`); 409 on a duplicate name |
-| `PUT` | `/api/shortcuts/{name}` | Update a shortcut's URL or icon |
-| `DELETE` | `/api/shortcuts/{name}` | Delete a shortcut |
+| `PUT` | `/api/shortcuts?name=<name>` | Update a shortcut's name, URL or icon |
+| `DELETE` | `/api/shortcuts?name=<name>` | Delete a shortcut |
 
 Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
 
@@ -62,13 +85,21 @@ Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/api/lan/scan` | Scan the LAN, auto-add new services as `lan` cards, and enrich them; returns `{ found, added }` |
-| `POST` | `/api/lan/rescan/{name}` | Re-fetch the title and favicon of a discovered service by its name |
+| `POST` | `/api/lan/rescan?name=<name>` | Re-fetch the title and favicon of a discovered service by its shortcut name |
+
+One service on one host is one card: a host answering on two ports gives two
+cards (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`). A card is titled by
+what it serves - the page title the enrichment finds, and its endpoint
+(`192.168.1.20` for port 80/443, `192.168.1.20:8090` for any other port) as the
+name it is saved under, so two services on one host never arrive as one card that
+lost the second. A scan skips an endpoint a card already opens — matched by the
+endpoint, not by a title.
 
 ## Settings & self (`/api/settings`, `/api/self`)
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/settings` | Current settings plus `self` — the dashboard's own compose project name when it runs in a container, otherwise `null` — and `version`, the version this build was compiled with |
+| `GET` | `/api/settings` | Current settings plus `self` - the dashboard's own compose project name when it runs in a container, otherwise `null` - and `version`, the version this build was compiled with. The settings are serialized in exactly the shape the file has, so `Apps` and `AppSplits` are lists whose entries carry their `Key` (see [Configuration](Configuration.md#keys-are-values-never-property-names)); the UI reads only `name`, `version` and `self` from this response |
 | `PUT` | `/api/settings/name` | Rename the dashboard — `{ "name" }`; persisted as `DockerUI:Name` |
 | `GET` | `/api/logs` | The dashboard's own container logs — `{ available, logs }` |
 | `GET` | `/api/icons` | The icon paths the dashboard can serve (`/icons/…`), for the shortcut icon picker |

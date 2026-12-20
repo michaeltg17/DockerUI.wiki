@@ -11,10 +11,10 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
-| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden`, `Color` (an optional icon-hue override, 0-359 — the app never writes this key, see [App icons](#app-icons)) |
+| `DockerUI:Apps` | *(none)* | Per-card overrides — a **list** whose entries each name the card by its **card key** in a `Key` member (see [Card keys](#card-keys)), plus `Name`, `Url`, `Icon`, `Hidden`, `Color` (an optional icon-hue override, 0-359 — the app never writes this key, see [App icons](#app-icons)) |
 | `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName` (managed from the UI) |
-| `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
-| `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks, keyed by stack name (see [Split & join](#split--join)) |
+| `DockerUI:Order` | *(none)* | Card keys listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
+| `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks — a list naming each stack by its card key: `{ "Key": "Docker:<project>", "Services": [<service names>] }` (see [Split & join](#split--join)) |
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
 | `DockerUI:Auth` | *(none — the packaged settings use `Mode: "Open"`)* | Whether the dashboard asks for a password, and where the credential comes from — never the credential itself (see [Authentication](#authentication)) |
 | `DockerUI:Auth:Mode` | `Password` | `Password`: a sign-in is required and the boot needs a credential; `Open`: no sign-in, and no credential may be named. A section that is missing or half-written is therefore **not** an open door — the image ships `"Mode": "Open"` explicitly |
@@ -45,14 +45,14 @@ volume mount in `docker-compose.yml`:
     "Icons": [
       { "Image": "myregistry/whatever", "Icon": "jellyfin.png" }
     ],
-    "Apps": {
-      "my-stack": { "Name": "My Stack", "Url": "http://192.168.1.46:3000", "Icon": "custom.png" }
-    },
+    "Apps": [
+      { "Key": "Docker:my-stack", "Name": "My Stack", "Url": "http://192.168.1.46:3000", "Icon": "custom.png" }
+    ],
     "Shortcuts": [
       { "Name": "Home Assistant", "Url": "http://192.168.1.46:8123", "Icon": "home-assistant.svg" },
       { "Name": "Start OBS stream", "Url": "obs://startstream", "Icon": "obs.svg" }
     ],
-    "Order": ["my-stack"],
+    "Order": ["Docker:my-stack"],
     "Lan": {
       "Subnet": "192.168.1.0/24",
       "Ports": [80, 443, 8123, 8080],
@@ -70,11 +70,14 @@ or a kubeconfig. Either way `PollIntervalSeconds ≥ 1` is required, and
 every other key is optional. A mounted `appsettings.json` **replaces** the
 packaged one, so keep the socket path in it (docker mode).
 
-The dashboard also **writes** this file: app display names, icons, URLs,
+The dashboard also **writes** this file: card display names, icons, URLs,
 hidden state, shortcuts, the custom order, the dashboard name, and service
-splits are persisted here. In kubernetes mode it additionally persists the
-spec snapshot of each standalone pod (so a stopped pod can be recreated) and
-the pre-stop replica count of each scaled workload (restored on start). Each
+splits are persisted here — each card as an entry naming itself by its card key
+(see [Card keys](#card-keys)). In kubernetes mode it additionally persists, per
+card key, the spec snapshot of each standalone pod (so a stopped pod can be
+recreated) and the pre-stop replica count of each scaled workload (restored on
+start). It also keeps the list of cards it has already shown (`DockerUI:KnownApps`,
+again card keys) so a newly detected one can be tagged **New**. Each
 write is immediately reloaded, so no restart is needed. Icon hues are *not*
 written: a card's default hue is derived from its identity (see
 [App icons](#app-icons)), so the file stays free of them. The dashboard's
@@ -88,6 +91,53 @@ matches the standard first-user uid on Linux hosts, so an
 `appsettings.json` created by your normal user is owned correctly out of
 the box; if your host user has a different uid, run
 `chown 1000:1000 appsettings.json`, otherwise settings saves will fail.
+
+## Card keys
+
+Every card — a compose stack, a container, a Kubernetes workload, a shortcut, a
+discovered LAN service — has a **card key**: its source, then what makes it
+unique inside that source.
+
+| Key | Card |
+| --- | --- |
+| `Docker:<project>` | a compose stack |
+| `Docker:<project>:<service>` | one service split out of that stack |
+| `Docker:Container:<container>` | a container with no compose project |
+| `Kubernetes:<namespace>:<kind>:<name>` | a workload or standalone pod |
+| `Shortcut:<name>` | a shortcut the user made or a LAN scan saved |
+| `Lan:<host>:<port>` | a discovered service, keyed by the endpoint it opens |
+
+A key is what the settings, the API and the browser all address a card by. The
+name a card shows is a separate thing and is never used to look anything up,
+because a name is not unique: a shortcut can be called the same thing as a stack,
+the same workload name can exist in two namespaces, and two projects can have a
+service with the same name. When two cards do share a title, the grid prints each
+one's key under the title so it is still obvious which is which.
+
+### Keys are values, never property names
+
+A card key contains a `:` — and `:` is the separator .NET's configuration system
+uses to walk this file, which is the same file read through it. A key written as a
+JSON **property name** is therefore cut in two on the way in (`"Docker:my-stack"`
+arrives as an entry called `Docker` containing `my-stack`), so it could not be read
+back as a card even in principle. The two per-card sections are accordingly
+**lists**, and every entry names its card in a `Key` **value**:
+
+```json
+"Apps": [ { "Key": "Docker:my-stack", "Hidden": true } ],
+"AppSplits": [ { "Key": "Docker:my-stack", "Services": [ "db" ] } ]
+```
+
+`Order` and `KnownApps` hold keys as plain values in a list, which needs no such
+treatment: a value is never split.
+
+An entry that is not a key — a bare `my-stack`, or a section written as a map
+keyed by card name, which is what older versions wrote — fails the boot with a
+message naming the section, the entries it found, and the grammar they should have
+been written in. Nothing is silently ignored: quietly dropping an entry would lose
+a hidden card, a pinned order or a color without a word. This build makes no
+attempt to read the old name-keyed settings; re-create them (or let the UI set
+them again).
 
 ## Authentication
 
@@ -217,8 +267,8 @@ environment variables override the file (e.g.
 
 Each card links to the app's web UI when one can be determined:
 
-1. **`DockerUI:Apps.<name>.Url`** in appsettings.json (or set via **Edit** in
-   the UI), if configured.
+1. **The `Url` of the card's `DockerUI:Apps` entry** (the entry whose `Key` is the card's key)
+   in appsettings.json, or set via **Edit** in the UI, if configured.
 2. **Auto-detected**: when one of the stack's running containers publishes a
    TCP port, the link uses the first published port from the common web
    ports (80, 8080, 3000, 8000, 5000, 8888, 9000, 9090, 5173, 4200, 443,
@@ -232,19 +282,20 @@ Each card links to the app's web UI when one can be determined:
 
 A compose stack's services can be split out into their own cards: right-click
 the stack card, pick **Split**, then the service. The service becomes its own
-card named `stack-service` (e.g. `my-stack-nginx`) that acts on its own
-containers (start/stop, logs), while the stack card keeps the remaining
-services. Right-click a part card and pick **Join** to merge it back.
+card titled with the service name (e.g. `nginx`) whose key is
+`Docker:<stack>:<service>`, and it acts on its own containers (start/stop,
+logs), while the stack card keeps the remaining services. Right-click a part
+card and pick **Join** to merge it back.
 Splitting the last remaining service hides the stack card; joining brings it
 back.
 
-Splits are persisted under `DockerUI:AppSplits`, keyed by stack name, and
-cleared as services are joined back:
+Splits are persisted in `DockerUI:AppSplits`, one entry per stack naming it by its
+card key and listing plain service names, and cleared as services are joined back:
 
 ```json
-"AppSplits": {
-  "my-stack": ["nginx"]
-}
+"AppSplits": [
+  { "Key": "Docker:my-stack", "Services": [ "nginx" ] }
+]
 ```
 
 A listed service that no longer exists in the stack (removed from the compose
@@ -254,8 +305,8 @@ file) is ignored until it is joined.
 
 Icons are resolved in this order (first match wins):
 
-1. **`DockerUI:Apps.<name>.Icon`** in appsettings.json (or set via **Edit**
-   in the UI).
+1. **The `Icon` of the card's `DockerUI:Apps` entry** (the entry whose `Key` is the
+   card's key) in appsettings.json, or set via **Edit** in the UI.
 2. **The `dockerui.icon` label** on any container of the stack — any URL or
    data URI:
 
@@ -283,16 +334,18 @@ Icons are resolved in this order (first match wins):
    (`ui/public/icons/`, served at `/icons/`).
 6. **The initials fallback**: the app's initials on a colored background.
    The hue is derived from the card's identity (its source — `docker`,
-   `kubernetes`, `shortcut` or `lan` — plus its name), so the same card
+   `kubernetes`, `shortcut` or `lan` — plus its card key), so the same card
    always gets the same color and nothing is stored to keep it stable:
-   editing or renaming the app keeps its color, and so does deleting the
-   stack and deploying it again, or starting the dashboard with an empty
-   settings file. A read-only settings file changes nothing either.
+   re-titling a stack keeps its color (its key is unchanged), and so does
+   deleting the stack and deploying it again, or starting the dashboard with an
+   empty settings file. A read-only settings file changes nothing either. A
+   shortcut's key is its name, so renaming a shortcut does move its card and
+   gives it a new hue.
 
-To pin one of these hues, set `Color` (a hue, 0-359) on the app's
-`DockerUI:Apps` entry — the dashboard never writes that key itself. The
-`Apps` section is keyed by stack name, so this override covers docker and
-kubernetes cards; shortcut and LAN cards always use the derived hue.
+To pin one of these hues, set `Color` (a hue, 0-359) on the card's
+`DockerUI:Apps` entry — the dashboard never writes that key itself. The section
+names runtime cards by their key, so this override covers docker and kubernetes
+cards; shortcut and LAN cards always use the derived hue.
 
 To remap images to different icons, add entries to `DockerUI:Icons` in
 appsettings.json:
@@ -315,8 +368,16 @@ generated files.
 The dashboard can discover web services on your LAN on demand: pick **Scan
 LAN** from the dashboard menu and it probes the subnet for open ports, adds
 each found service as a card (a shortcut tagged `lan`), and enriches the card
-with the service's page title and favicon. Scanned cards persist like any
-other shortcut, so they survive a reload; each also offers a **Rescan**
+with the service's page title and favicon. One service is one card: a host
+answering on two probed ports gives two cards, keyed and named by the endpoint
+each one opens (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`) - the bare
+address as the name for an ordinary web port (80, 443) and `address:port` for any
+other, so two services on one host are never collapsed into one card that lost the
+second. A scan skips an
+endpoint a card already opens, which is why re-scanning does not duplicate
+anything it found before - and why it does not skip a second service just
+because it lives on a host that already has a card. Scanned cards persist like
+any other shortcut, so they survive a reload; each also offers a **Rescan**
 action to re-fetch its title and favicon.
 
 Discovery is configured under `DockerUI:Lan`:
@@ -324,7 +385,7 @@ Discovery is configured under `DockerUI:Lan`:
 | Key | Default | Description |
 | --- | --- | --- |
 | `DockerUI:Lan:Subnet` | *(auto)* | CIDR to probe (e.g. `192.168.1.0/24`); when omitted, the dashboard's own interface subnet is used |
-| `DockerUI:Lan:Ports` | common web ports (80, 443, 3000, 5000, 8000, 8080, 8123, 8443, 8888, 9000, 9090, 5173, 4200, 32400, 8096, 1337) | TCP ports to probe on each host; the first open port wins |
+| `DockerUI:Lan:Ports` | common web ports (80, 443, 3000, 5000, 8000, 8080, 8123, 8443, 8888, 9000, 9090, 5173, 4200, 32400, 8096, 1337) | TCP ports to probe on each host; every port that answers becomes a card |
 | `DockerUI:Lan:ProbeTimeoutMs` | `400` | Per-probe connect timeout in milliseconds |
 | `DockerUI:Lan:Mdns` | `true` | Also browse for mDNS-advertised `_http._tcp` / `_https._tcp` services |
 | `DockerUI:Lan:Excludes` | *(none)* | CIDRs to skip (e.g. `192.168.1.1/32` for the router) |
