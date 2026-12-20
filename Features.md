@@ -119,6 +119,15 @@ persists it as `DockerUI:Name` (default: "Docker UI").
 
 **View logs** (dashboard menu) shows the dashboard's own container logs.
 
+## Version
+
+The last line of the dashboard menu names the build: `Version 0.1.0`, or
+`Version 0.1.0-beta.3` for a pre-release image. It is not a setting — it is read
+from the running process, so it answers the one question that matters when a
+deployment is pinned to a tag: is this the build I meant to pull? Which tags
+exist, how a release is cut and how to publish a beta to test before merging:
+[Development → Releases and beta builds](Development.md#releases-and-beta-builds).
+
 ## Signing in
 
 With `DockerUI:Auth:Mode: "Password"` (see

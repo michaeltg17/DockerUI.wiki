@@ -146,7 +146,11 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   `DataProtectionConfigurator` points the session cookie's signing keys at a
   `data-protection/` directory in the state directory and creates it at boot —
   without it every restart would end every session, and a session could never
-  outlive the process that issued it.
+  outlive the process that issued it;
+  `ProductVersion` reads the version this assembly was built with (the csproj's
+  `<Version>`, or the beta workflow's build-arg override). It is the only way the
+  running process can name its own build, and it has exactly one reader: the
+  settings response, which the dashboard menu shows.
 - **Extensions/** — small pure helpers (e.g. `string.JoinNonEmpty`,
   `Type.GetNameWithoutGenericArity`).
 - **Program** — composes DI (`AddDependencies`: settings, the runtime

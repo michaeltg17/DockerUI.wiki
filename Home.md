@@ -34,7 +34,12 @@ Then open http://localhost:5000.
 
 The `docker-compose.yml` pulls the image from GHCR
 (`ghcr.io/michaeltg17/docker-ui:latest`), which CI publishes on every push to
-`main`. To build from source instead, run `docker build -t docker-ui:latest .`
+`main`. Each release is also tagged with its version (`:0.1.0`) and each merge
+with its own sha, so a deployment can pin one build; `-beta.N` tags are
+published on demand to put unreleased work on a real machine. Tags, releases and
+the beta channel: [Development → Releases and beta builds](Development.md#releases-and-beta-builds).
+
+To build from source instead, run `docker build -t docker-ui:latest .`
 and set `image: docker-ui:latest` in `docker-compose.yml`.
 
 The Docker socket is mounted read-only into the container. To serve on a

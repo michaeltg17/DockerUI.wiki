@@ -109,9 +109,51 @@ After the e2e scenarios it runs the Lighthouse CI audit (`lighthouserc.cjs`)
 against the lighthouse scenario, asserting the category score thresholds and
 core metric budgets (LCP ≤ 2500 ms, TBT ≤ 200 ms, CLS ≤ 0.1, throttled mobile
 profile), and uploads the reports (JSON, HTML and a score summary) as the
-`lighthouse-audit` artifact. It publishes the `ghcr.io/…/docker-ui:latest`
-image on merges to `main` and creates a GitHub release from the merge PR's
-title and body.
+`lighthouse-audit` artifact. A push to `main` also publishes the image
+(`ghcr.io/…/docker-ui:latest`, the merge's sha, and the version tag of a release)
+and creates the GitHub release — see below.
+
+## Releases and beta builds
+
+The version is `<Version>` in `api/Api.csproj`, and that line is the only place
+a version is written. The image carries it (it is what `GET /api/settings`
+reports and what the dashboard menu shows), and the release job reads the same
+line to decide what to publish.
+
+**A release is a merge that bumps the version.** Merging to `main` publishes
+`ghcr.io/michaeltg17/docker-ui:<version>` plus `:latest` and the merge-sha tag,
+and creates the GitHub Release `v<version>` — whose notes are the `## Changes`
+section of the merged PR, copied verbatim. A merge that does not bump the version
+still publishes `:latest` and its sha tag, and creates **no** release. So the
+version is bumped in the PR that should ship, and in no other PR.
+
+**A beta is a version for a commit you have not merged.**
+
+```bash
+git push origin dev:beta            # works from any branch, and before beta.yml is on main
+gh workflow run beta.yml --ref dev  # once beta.yml exists on the default branch
+```
+
+The beta workflow refuses unless the `build` job is green on that exact commit
+(third-party checks like the secret scanner do not gate it), then *reserves the
+tag* `v<version>-beta.N` before anything builds — creating the git ref is the
+authoritative free-name probe, because GitHub reserves the tag names of deleted
+releases forever — and publishes `docker-ui:<version>-beta.N`, built with exactly
+that version through the Dockerfile's `VERSION` build arg, together with a GitHub
+*prerelease* carrying the same notes. `latest` and the sha tags are untouched, so
+a deployment opts into a beta by pinning that one tag; the dashboard menu then
+confirms which build is actually serving.
+
+Two facts the flow leans on, so a tag never gets lost:
+
+- `beta` is a real branch: `git push origin dev:beta` publishes dev's tip as a beta.
+- A failed beta run keeps its reserved tag, and deleting a tag burns its name
+  forever — never delete a beta tag of the current or next version.
+
+`.github/actions/release-notes` is the shared step that turns a pull request
+description into release notes: the `## Changes` section up to the next heading,
+or the whole description with a workflow warning when that heading is missing.
+The PR template asks for `## Changes` first for exactly this reason.
 
 ## Repository layout
 
@@ -148,4 +190,6 @@ title and body.
 ## Workflow
 
 Commits land on `dev`; the `dev` → `main` PR is updated as work lands. CI
-must be green before merge; `main` triggers the image publish and release.
+must be green before merge; `main` triggers the image publish, and only a merge
+that bumps `<Version>` also publishes a release
+([Releases and beta builds](#releases-and-beta-builds)).

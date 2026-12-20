@@ -68,13 +68,18 @@ Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/settings` | Current settings plus `self` — the dashboard's own compose project name when it runs in a container, otherwise `null` |
+| `GET` | `/api/settings` | Current settings plus `self` — the dashboard's own compose project name when it runs in a container, otherwise `null` — and `version`, the version this build was compiled with |
 | `PUT` | `/api/settings/name` | Rename the dashboard — `{ "name" }`; persisted as `DockerUI:Name` |
 | `GET` | `/api/logs` | The dashboard's own container logs — `{ available, logs }` |
 | `GET` | `/api/icons` | The icon paths the dashboard can serve (`/icons/…`), for the shortcut icon picker |
 | `GET` | `/api/icons/suggest` | The icon the dashboard would auto-resolve for `?name=` (and optional repeated `image=` params) — `{ "icon": "/icons/…" \| null }`, for the picker's Auto button |
 | `POST` | `/api/self/restart` | Restart the dashboard's own container |
 | `POST` | `/api/self/stop` | Stop the dashboard's own container |
+
+`self` and `version` are the two response fields that are not configuration: `self` is read
+from the daemon at request time, `version` was baked in at build time (`0.1.0` for a release
+build, `0.1.0-beta.N` for a [beta](Development.md#releases-and-beta-builds)). Neither can be
+set by a settings file.
 
 `/api/self/*` return 400 when the dashboard is not running in a container.
 
