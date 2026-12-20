@@ -78,6 +78,19 @@ own `appsettings.json`) plus demo stacks:
 - `settings` (5011) — appsettings overrides, hot reload, per-app settings
 - `error` (5012) — problem-details error responses
 - `lan` (5013) — LAN scan discovery
+- `readonly-settings` (5014) — a settings file the runtime cannot write is
+  refused at boot, naming the path
+- `kubernetes` (5016) — the kubernetes backend against a `kind` cluster; needs
+  `kind` + `kubectl` in PATH, so it fails locally without them (CI has both)
+- `auth-password-file` (5017) / `auth-hash-file` (5018) — the two credential
+  forms: sign-in, the session cookie, a credential rotated on disk ending the
+  sessions it issued, the status endpoint's answer
+- `auth-open-with-credential` (5019), `auth-without-credential` (5020),
+  `auth-weak-hash` (5021) — settings the boot must refuse. Those fixtures assert
+  that the dashboard **never becomes ready** and that its log names the setting
+  and says what to write instead
+- `auth-rate-limited` (5022) — the sign-in attempt limit (429 as a problem
+  document, and the right password refused too while the window is full)
 
 The `lighthouse/` scenario at the repo root (5015) is the same kind of
 standalone instance (own `appsettings.json`, own demo stacks), but the e2e
@@ -110,7 +123,7 @@ title and body.
 │   ├── global.json
 │   ├── Api.csproj
 │   ├── Domain/                # AppDto, Shortcut
-│   ├── Features/              # Apps, Shortcuts, Settings, Lan, Self, Logging, Health
+│   ├── Features/              # Apps, Shortcuts, Settings, Lan, Self, Logging, Health, Auth
 │   ├── Settings/              # DockerUISettings + validator, sub-settings
 │   ├── Exceptions/, Setup/, Extensions/
 │   └── Program.cs             # DI (AddDependencies) + Configure
@@ -124,7 +137,8 @@ title and body.
 ├── e2e/                       # xunit v3 + Playwright scenarios (run in CI)
 │   ├── DockerUIE2E.slnx
 │   ├── E2E.csproj
-│   └── scenarios/             # basic, settings, error, lan
+│   └── scenarios/             # basic, settings, error, lan, readonly-settings,
+│                              # kubernetes, auth-* (see E2E above)
 ├── lighthouse/                # Lighthouse CI scenario (port 5015)
 ├── Dockerfile                 # Multi-stage: UI build → API publish → runtime
 ├── Dockerfile.ci              # CI image (dotnet + node + chrome + docker CLI)

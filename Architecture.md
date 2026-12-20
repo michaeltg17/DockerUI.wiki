@@ -91,27 +91,75 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 - **Features/Logging** — `GET /api/logs` returns the dashboard's own
   container (or pod) logs.
 - **Features/Health** — `/health/live` (no checks) and `/health/ready`
-  (pings the active runtime backend via a `RuntimeHealthCheck`).
+  (pings the active runtime backend via a `RuntimeHealthCheck`). Both are
+  `AllowAnonymous`, so a monitor can probe a dashboard that asks for a password.
+- **Features/Auth**
+  - `CredentialProvider` — reads the credential **once at boot** from the file
+    the deployment mounted (`Auth:PasswordFile` → hashed into an in-memory
+    verifier; `Auth:AdminPasswordHashFile` → parsed and used as it stands) and
+    holds it for the process. Two input shapes, one Argon2id verification path,
+    so the per-attempt memory-hard cost is the same either way. It also owns the
+    credential **fingerprint** (`dockerui:credential` claim): an HMAC-SHA256 of
+    the credential under a generated `auth.key` in the state directory, issued in
+    every session and compared on each request — that is what ends old sessions
+    when a credential is rotated. Paths and work factors are reportable; the
+    password and the digest never are.
+  - `PhcString` — the PHC string grammar only (sections, parameter names, the
+    base64 padding PHC omits). Knows nothing about what a *good* hash is.
+  - `PasswordHash` — the policy: creates and parses argon2id at `v=19`, accepts
+    `m,t,p` in that order within a floor (19456 KiB / 2 / 1) and a ceiling, and
+    rejects anything else — other algorithms, other Argon2 versions, the
+    `PBKDF2-SHA256` format this replaced — each with a message naming what is
+    wrong. Verification is serialized through one gate so concurrent sign-ins
+    cannot stack the memory-hard cost.
+  - `AuthService` + `PasswordRequiredRequirement` / `PasswordRequiredHandler` —
+    the cookie session (claim issuance, `SessionIsCurrent`), and the fallback
+    authorization policy every route inherits (open mode passes; password mode
+    needs a current session). `UnauthorizedResponse` / `UnauthorizedProblemConfigurator`
+    give a refused request the same problem document as any other failure
+    instead of the cookie handler's redirect, which a fetch client would follow
+    into the SPA's HTML.
+  - `Endpoints/` — `POST /api/auth/login`, `GET /api/auth/me`;
+    `LoginRateLimiterPolicy` caps sign-in attempts per client from the live
+    settings (429 as a problem document) and re-keys its limiter when they change.
 - **Settings/** — `DockerUISettings` (the whole `DockerUI` section as one
   record, bound via `IOptionsMonitor`), its startup
   `DockerUISettingsValidator`, plus `AppUserSettings`, `AppIconMapping`,
-  `LanSettings`, and `KubernetesSettings`.
+  `LanSettings`, `KubernetesSettings`, and `AuthSettings` / `AuthMode` — which
+  hold the mode and the *paths* of the credential, never the credential: an
+  `Auth:AdminPasswordHash` value in the settings file is rejected by name,
+  because that file is meant to be committed. The validator also resolves the
+  contradictions (an `Open` mode next to a credential, both credential keys at
+  once) and the closed default (password mode with no credential is a boot
+  failure).
 - **Exceptions/** — `DockerUIException` (base, → 500),
   `DaemonUnavailableException` and `KubernetesUnavailableException` (→ 503),
   `NotFoundException` (→ 404), `ConflictException` (→ 409),
   `NotRunningInContainerException`.
 - **Setup/** — `EndpointsMapper` maps every route group (`/api/apps`,
-  `/api/shortcuts`, `/api/lan`, `/api/self`, settings, icons, health, hub);
+  `/api/shortcuts`, `/api/lan`, `/api/self`, settings, icons, auth, health, hub);
   `ExceptionHandlerConfigurator` maps exceptions to RFC 9457 problem
-  details (`BadHttpRequestException` → 400, else 500).
+  details (`BadHttpRequestException` → 400, else 500); `PasswordCommands` runs
+  `--hash-password` / `--verify-password` instead of the dashboard (the password
+  always comes from stdin, so it stays out of shell history and `docker inspect`;
+  exit 0 match / 1 mismatch / 2 incomplete command);
+  `DataProtectionConfigurator` points the session cookie's signing keys at a
+  `data-protection/` directory in the state directory and creates it at boot —
+  without it every restart would end every session, and a session could never
+  outlive the process that issued it.
 - **Extensions/** — small pure helpers (e.g. `string.JoinNonEmpty`,
   `Type.GetNameWithoutGenericArity`).
 - **Program** — composes DI (`AddDependencies`: settings, the runtime
   backend chosen once at boot from `DockerUI:Backend`
   (`AddRuntimeDependencies`: the Docker daemon client, or the k8s client),
-  apps, LAN, health, SignalR with camelCase string-enum payloads) and
+  apps, LAN, auth (`AddAuthDependencies`: the credential from the settings
+  section plus the writable state directory — the credential is loaded there, not
+  from the bound options, because a file is not a setting), health, SignalR with
+  camelCase string-enum payloads) and
   `Configure()` adds the exception handler, static files, endpoint mapping,
-  and the SPA fallback.
+  and the SPA fallback (which is also the fallback *authorization* policy, so a
+  path nobody maps still asks for a session before it answers with the SPA
+  document).
 
 ## App icons
 
@@ -166,7 +214,17 @@ image happens to be recognized first (5).
     menu), `app-icon`, `dashboard-menu` (the dashboard-level context menu),
     and the dialogs: `shortcut-dialog`, `edit-app-dialog`, `rename-dialog`,
     `logs-dialog`, `hidden-apps-dialog`, `icon-picker-dialog`.
-- `src/components/ui` — the shared UI kit: `app-menu` (context menu),
+- `src/features/auth` - the session gate. `use-auth` is a zustand store with
+  three states (`checking` / `signed-out` / `signed-in`): the session is checked
+  on boot, the `api-client`'s 401 hook ends it on any refused request, and the
+  login page re-enters it. `auth-api.ts` types the two auth endpoints (the
+  status answer is mode + source + work factor, never the credential).
+  `login-page.tsx` is the whole screen while `signed-out`, including
+  `password-source-dialog.tsx` — where the password comes from, and why this
+  dashboard cannot change it. `auth-status-dialog.tsx` is the same answer from
+  the dashboard menu (**Authentication**). There is no password form anywhere:
+  the credential is the deployment's file.
+- `src/components/ui` - the shared UI kit: `app-menu` (context menu),
   `button`, `confirm-dialog`, `dialog` (portal, focus trap, escape,
   backdrop, stacked dialogs), `notifications` (top-right toasts + persistent
   spinner notifications), `spinner`.
@@ -188,4 +246,10 @@ configuration lives in `appsettings.json` under the `DockerUI` section (see
 [Configuration](Configuration)); an optionally mounted `appsettings.json`
 replaces the packaged defaults and is hot-reloaded for everything except
 the boot-time settings (`Backend`, `DockerSocketPath`,
-`Kubernetes:KubeConfigPath`).
+`Kubernetes:KubeConfigPath`, and `Auth:Mode` / the two credential-file keys).
+The image holds no password of its own — the packaged settings are
+`Auth:Mode: "Open"` — and the credential that closes it is a separate file
+mounted read-only, so the settings file stays committable (see
+[Authentication](Configuration#authentication)). The two files the dashboard
+does write for sessions (`auth.key`, `data-protection/`) live in its state
+directory; losing them ends sessions and nothing else.

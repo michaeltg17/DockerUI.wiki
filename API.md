@@ -1,5 +1,25 @@
 # API
 
+Every route below needs a signed-in session when the dashboard is configured
+with `DockerUI:Auth:Mode: "Password"`. [Authentication](#authentication-apiauth)
+and [Health](#health) are the exceptions: they answer without one, which is how
+the SPA decides whether to show a login page and how a monitor probes a locked
+dashboard.
+
+## Authentication (`/api/auth`)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/auth/me` | The dashboard's auth status — `{ mode: "password" \| "open", source: "passwordFile" \| "hashFile" \| null, credential: { path, algorithm, memorySizeKiB, iterations, parallelism } \| null }`; 401 while a password is required and no valid session exists, which is how the SPA tells the two modes apart |
+| `POST` | `/api/auth/login` | `{ "password" }` — sets the `dockerui.auth` session cookie and returns the same status; 401 (`"Incorrect password."`) when it does not match, 429 past `Auth:MaxLoginAttemptsPerWindow` |
+
+There is no credential in either answer: the password and its hash are input the
+deployment supplies, so the most a client can be told is that one exists, where it
+was read from, and what work factor verifying it costs. There is no
+change-password endpoint and no sign-out endpoint — a session ends when it expires
+or when the credential is rotated (each one carries a fingerprint of the credential
+that issued it). See [Authentication](Configuration#authentication) in the wiki.
+
 ## Apps (`/api/apps`)
 
 | Method | Path | Description |
@@ -77,3 +97,14 @@ Errors are returned as RFC 9457 `application/problem+json` with the human
 message in `detail`: `DaemonUnavailableException` → 503,
 `NotFoundException` → 404, `ConflictException` → 409, bad request values →
 400, anything unexpected (incl. `DockerUIException`) → 500.
+
+Auth failures use the same shape: 401 with `detail` `"Not signed in."` (no
+session, or one that a rotated credential ended) and `"Incorrect password."` for a
+sign-in that did not match; a rate-limited sign-in is 429,
+`"Too many sign-in attempts; try again later."`. A refused session is never a
+redirect: an API caller gets the problem document, not a `302` it would follow
+into the SPA's HTML.
+
+An unmatched `/api/...` path is **not** a 404 — the SPA fallback answers it with
+the dashboard document (200, `text/html`). A client calling a route this build
+removed (e.g. `POST /api/auth/change-password`) sees that, not a 404.

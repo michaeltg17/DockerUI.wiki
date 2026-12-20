@@ -16,6 +16,17 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
 | `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks, keyed by stack name (see [Split & join](#split--join)) |
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
+| `DockerUI:Auth` | *(none — the packaged settings use `Mode: "Open"`)* | Whether the dashboard asks for a password, and where the credential comes from — never the credential itself (see [Authentication](#authentication)) |
+| `DockerUI:Auth:Mode` | `Password` | `Password`: a sign-in is required and the boot needs a credential; `Open`: no sign-in, and no credential may be named. A section that is missing or half-written is therefore **not** an open door — the image ships `"Mode": "Open"` explicitly |
+| `DockerUI:Auth:PasswordFile` | *(none)* | A file the deployment supplies, holding the dashboard password as plain text. Read at boot, never written, mount it read-only |
+| `DockerUI:Auth:AdminPasswordHashFile` | *(none)* | A file the deployment supplies, holding the password's Argon2id hash (a PHC string). Read at boot, never written. Mutually exclusive with `PasswordFile` |
+| `DockerUI:Auth:SessionLifetimeDays` | `7` | How long a signed-in browser stays signed in (1-365, sliding) |
+| `DockerUI:Auth:MaxLoginAttemptsPerWindow` | `20` | Sign-in attempts one client may make per window before the login route answers 429 |
+| `DockerUI:Auth:LoginRateLimitWindowMinutes` | `5` | The window those attempts are counted in |
+
+`Auth:AdminPasswordHash` — a hash written inside the settings file — **no longer
+exists**: a settings file that still carries it fails the boot with a message
+naming that key. See [Authentication](#authentication) for why.
 
 The container ships with working defaults (`/var/run/docker.sock`, 5 s
 poll). To customize, copy `appsettings.example.json` to `appsettings.json`
@@ -66,7 +77,11 @@ spec snapshot of each standalone pod (so a stopped pod can be recreated) and
 the pre-stop replica count of each scaled workload (restored on start). Each
 write is immediately reloaded, so no restart is needed. Icon hues are *not*
 written: a card's default hue is derived from its identity (see
-[App icons](#app-icons)), so the file stays free of them.
+[App icons](#app-icons)), so the file stays free of them. The dashboard's
+**password** is the one thing this file may never hold, in either direction: the
+settings only say whether a sign-in is needed and which file holds the
+credential, and that file is mounted in read-only and never rewritten (see
+[Authentication](#authentication)).
 
 The container runs as a non-root user (`dockerui`, uid 1000). The uid
 matches the standard first-user uid on Linux hosts, so an
@@ -74,14 +89,127 @@ matches the standard first-user uid on Linux hosts, so an
 the box; if your host user has a different uid, run
 `chown 1000:1000 appsettings.json`, otherwise settings saves will fail.
 
+## Authentication
+
+There is one admin account and one password, and the dashboard never holds that
+password. The settings choose *whether* a sign-in is required and *where* the
+credential lives; the credential itself always arrives as a file the deployment
+supplies.
+
+**`Open`** — the dashboard is open to anyone who can reach it: no login page, no
+credential. The packaged `appsettings.json` sets `"Mode": "Open"`, which is why
+`docker compose up` needs no password. `Open` with a credential named next to it
+is a settings error: two knobs that disagree are treated as the unfinished edit
+they almost always are.
+
+**`Password`** — a sign-in is required, *and* the boot demands a credential. A
+password mode with no credential is a boot failure that names the keys it
+wanted, on purpose: `Password` is also `Mode`'s default, so a missing or
+half-written `Auth` section never turns into an open door.
+
+Pick one of the two credential files. Both are read once at boot, and the
+dashboard never writes either:
+
+| Key | The file holds | Fits |
+| --- | --- | --- |
+| `Auth:PasswordFile` | the password, as plain text | a secret store owns the password (Keepass, Vault, a compose or swarm secret) and mounts it into the container |
+| `Auth:AdminPasswordHashFile` | the password's Argon2id hash | the deployment can carry only an inert value — a gitops repo, a ConfigMap — since a verifier reveals nothing on its own |
+
+```yaml
+volumes:
+  - ./dashboard-password:/run/secrets/dashboard-password:ro
+```
+
+```json
+"Auth": { "Mode": "Password", "PasswordFile": "/run/secrets/dashboard-password" }
+```
+
+…or the same with `"AdminPasswordHashFile": "/run/secrets/dashboard-hash"` and a
+file holding a hash.
+
+Read-only is the point. There is no password stored inside the app to change: no
+in-app change-password flow, no hash in the settings file. `Auth:AdminPasswordHash`
+used to keep the hash inside `appsettings.json`, and that file is the one this wiki
+tells you to commit to git — a credential that survives every clone of your repo is
+not a secret. The dashboard says what it decided at every boot:
+
+```
+Authentication: open, no password is asked for.
+Authentication: a password is required, read from '/run/secrets/dashboard-password' (argon2id m=19456,t=2,p=1); changing it needs a restart.
+```
+
+### Generating a hash
+
+The image can produce and check a hash instead of starting the dashboard. The
+password is read from **stdin**, never from an argument, so it stays out of your
+shell history and out of `docker inspect`:
+
+```bash
+printf '%s' 'the password' | docker run --rm -i ghcr.io/michaeltg17/docker-ui --hash-password > dashboard-hash.txt
+printf '%s' 'the password' | docker run --rm -i ghcr.io/michaeltg17/docker-ui \
+  --verify-password "$(cat dashboard-hash.txt)"; echo $?
+```
+
+`--hash-password` prints a PHC string with the default work factor:
+
+```
+$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>
+```
+
+`--verify-password` exits `0` when the password matches, `1` when it does not
+(script-testable), `2` when the command itself was incomplete.
+
+The format is the standard one, not a Docker UI one: a hash from `argon2`,
+`mkpasswd -m argon2`, libsodium or PHP's `password_hash` is read the same way.
+What this build *accepts* is argon2id at PHC version 19, with a work factor at or
+above `m=19456,t=2,p=1` and at most `m=1048576,t=1000,p=64`. Anything weaker, any
+other algorithm (`argon2i`, `argon2d`) and the old `PBKDF2-SHA256` blob are refused at
+boot, each with a message that says what is wrong and what to write instead — the
+work factor is the defence, so a hash a laptop can brute-force in a minute is not a
+credential.
+
+### Rotating the password
+
+Edit the file (or regenerate the hash) and restart the container. Sign-ins made
+with the old credential stop counting: every session carries a fingerprint of the
+credential that issued it, so a rotated credential sends old browsers back to the
+login page. Nothing else has to be cleaned up.
+
+Sign-in attempts are rate limited per client — `Auth:MaxLoginAttemptsPerWindow`
+per `Auth:LoginRateLimitWindowMinutes` (default 20 per 5 minutes). Past the limit
+the login route answers 429 without spending another Argon2id verification on the
+attempt; it refuses the right password too, because what it counts is attempts.
+
+### Session files the dashboard writes
+
+Two things are created in the directory the dashboard keeps its state in (today
+its own directory; `DataPath` once the state path is configurable). Neither is
+published and neither is a credential:
+
+- `auth.key` — the key credential fingerprints are computed with. Generated at
+  first boot, mode `0600`, kept. A plain digest of a low-entropy password would be
+  guessable offline; an HMAC under a key only this deployment has is not.
+- `data-protection/` — the ASP.NET Core key ring that signs the session cookie.
+  Keeping it is what leaves you signed in across a restart; deleting it ends every
+  session.
+
+The cookie itself is `dockerui.auth`: HttpOnly, `SameSite=Strict`, secure whenever
+the request was https. `/health/live` and `/health/ready` never ask for a session,
+so a monitor can probe a dashboard that is otherwise locked.
+
 ## Hot reload
 
 `PollIntervalSeconds`, `Name`, `BaseUrl`, `Icons`, `Apps`, `Shortcuts`,
-`Order`, `AppSplits`, `Lan` and `Kubernetes:Namespace` are picked up live —
+`Order`, `AppSplits`, `Lan` and `Kubernetes:Namespace` are picked up live -
 the dashboard detects settings-file changes on every poll and applies them
 from the next cycle; changing `Backend`, `DockerSocketPath` or
 `Kubernetes:KubeConfigPath` requires a restart (the clients are built at
-boot). Standard .NET config precedence still applies — `DockerUI__*`
+boot). `Auth:Mode`, `Auth:PasswordFile` and `Auth:AdminPasswordHashFile`
+likewise require a restart - the credential is read once at boot, and a
+restart is how a password is rotated - while
+`Auth:SessionLifetimeDays`, `Auth:MaxLoginAttemptsPerWindow` and
+`Auth:LoginRateLimitWindowMinutes` apply to the next sign-in without one.
+Standard .NET config precedence still applies - `DockerUI__*`
 environment variables override the file (e.g.
 `DockerUI__PollIntervalSeconds=10`).
 

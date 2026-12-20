@@ -20,6 +20,8 @@ picked up automatically and pushed to the browser in real time.
 - Rename any app's display name, icon, and URL from the UI
 - Shortcuts with a searchable icon picker; on-demand LAN discovery
 - Per-app and dashboard log viewers
+- One optional password in front of the whole dashboard — the credential is a
+  read-only file your deployment supplies, so the settings file stays committable
 - Four themes, a renameable dashboard, and restart/stop of the dashboard itself
 
 ## Quick start

@@ -119,6 +119,26 @@ persists it as `DockerUI:Name` (default: "Docker UI").
 
 **View logs** (dashboard menu) shows the dashboard's own container logs.
 
+## Signing in
+
+With `DockerUI:Auth:Mode: "Password"` (see
+[Configuration → Authentication](Configuration#authentication)) the dashboard asks
+for one password before it shows anything: the login page checks it, then the
+cards appear. With `"Open"` — what the image ships — there is no login page at
+all.
+
+**Authentication** (dashboard menu) shows what protects the dashboard: whether a
+password is required, which file the credential was read from, and the work
+factor a sign-in is checked with. It never shows the password, and it offers no
+way to change it — the credential belongs to the deployment that mounted the
+file, so changing it means editing that file and restarting the container. In the
+open case the same dialog says so instead ("This dashboard is open to anyone who
+can reach it").
+
+Re-signing is only needed after the password changes. Sessions survive a restart
+of the container, but a session issued for an older credential stops counting, and
+that browser lands back on the login page.
+
 ## Restart / stop the dashboard
 
 **Restart** (dashboard menu) restarts the dashboard's own container — the
