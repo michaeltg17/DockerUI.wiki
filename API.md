@@ -19,8 +19,11 @@
 `AppDto` is `{ name, displayName, icon, state: "running" \| "stopped", url,
 services: [{ name, containerId, image, isRunning }], source: "docker" \|
 "shortcut" \| "lan", color, splitFrom, splitServices }`, where
-`splitFrom` is the stack a split part was split from (null otherwise) and
-`splitServices` the services split out of a stack card (empty otherwise).
+`splitFrom` is the stack a split part was split from (null otherwise),
+`splitServices` the services split out of a stack card (empty otherwise), and
+`color` the card's icon hue (0-359): the `DockerUI:Apps.<name>.Color`
+override when the settings carry one, otherwise a hue derived from `source`
+and `name`.
 Route values are validated (400 on garbage like path separators).
 
 ## Shortcuts (`/api/shortcuts`)
@@ -29,7 +32,7 @@ Route values are validated (400 on garbage like path separators).
 | --- | --- | --- |
 | `GET` | `/api/shortcuts` | List shortcuts |
 | `POST` | `/api/shortcuts` | Create a shortcut (`{ name, url, icon? }`); 409 on a duplicate name |
-| `PUT` | `/api/shortcuts/{name}` | Update a shortcut's URL, icon, or color |
+| `PUT` | `/api/shortcuts/{name}` | Update a shortcut's URL or icon |
 | `DELETE` | `/api/shortcuts/{name}` | Delete a shortcut |
 
 Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).

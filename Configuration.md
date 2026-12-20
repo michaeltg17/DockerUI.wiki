@@ -11,8 +11,8 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
-| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden`, `Color` |
-| `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName`, `Color` (managed from the UI) |
+| `DockerUI:Apps` | *(none)* | Per-app overrides, keyed by stack name: `Name`, `Url`, `Icon`, `Hidden`, `Color` (an optional icon-hue override, 0-359 — the app never writes this key, see [App icons](#app-icons)) |
+| `DockerUI:Shortcuts` | *(none)* | User-defined shortcut cards: `Name`, `Url`, `Icon`, `Hidden`, `Source`, `DisplayName` (managed from the UI) |
 | `DockerUI:Order` | *(none)* | Apps listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
 | `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks, keyed by stack name (see [Split & join](#split--join)) |
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
@@ -60,13 +60,13 @@ every other key is optional. A mounted `appsettings.json` **replaces** the
 packaged one, so keep the socket path in it (docker mode).
 
 The dashboard also **writes** this file: app display names, icons, URLs,
-hidden state, shortcuts, the custom order, the dashboard name, service
-splits, and the random icon hue of each app (decided when the app is first
-seen or the shortcut is created) are all persisted here. In kubernetes mode
-it additionally persists the spec snapshot of each standalone pod (so a
-stopped pod can be recreated) and the pre-stop replica count of each scaled
-workload (restored on start). Each write is immediately reloaded, so no
-restart is needed.
+hidden state, shortcuts, the custom order, the dashboard name, and service
+splits are persisted here. In kubernetes mode it additionally persists the
+spec snapshot of each standalone pod (so a stopped pod can be recreated) and
+the pre-stop replica count of each scaled workload (restored on start). Each
+write is immediately reloaded, so no restart is needed. Icon hues are *not*
+written: a card's default hue is derived from its identity (see
+[App icons](#app-icons)), so the file stays free of them.
 
 The container runs as a non-root user (`dockerui`, uid 1000). The uid
 matches the standard first-user uid on Linux hosts, so an
@@ -154,11 +154,17 @@ Icons are resolved in this order (first match wins):
    [Umbrel app store](https://github.com/getumbrel/umbrel-apps-gallery)
    (`ui/public/icons/`, served at `/icons/`).
 6. **The initials fallback**: the app's initials on a colored background.
-   The hue is a random color decided once at creation (when the app is first
-   seen, or the shortcut is created), stored in the app's settings, and never
-   changed afterwards — renaming or editing the app keeps its color. When the
-   settings file is read-only the hue can't be stored, so it stays stable for
-   the lifetime of the process instead.
+   The hue is derived from the card's identity (its source — `docker`,
+   `kubernetes`, `shortcut` or `lan` — plus its name), so the same card
+   always gets the same color and nothing is stored to keep it stable:
+   editing or renaming the app keeps its color, and so does deleting the
+   stack and deploying it again, or starting the dashboard with an empty
+   settings file. A read-only settings file changes nothing either.
+
+To pin one of these hues, set `Color` (a hue, 0-359) on the app's
+`DockerUI:Apps` entry — the dashboard never writes that key itself. The
+`Apps` section is keyed by stack name, so this override covers docker and
+kubernetes cards; shortcut and LAN cards always use the derived hue.
 
 To remap images to different icons, add entries to `DockerUI:Icons` in
 appsettings.json:
