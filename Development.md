@@ -74,7 +74,8 @@ dotnet e2e/bin/Debug/net11.0/E2E.dll
 Each scenario under `e2e/scenarios` is its own DockerUI instance (own port,
 own `appsettings.json`) plus demo stacks:
 
-- `basic` (5010) — stack/shortcut lifecycle, states, actions, logs
+- `basic` (5010) — stack/shortcut lifecycle, states, actions, logs, cards that
+  share a title (one is a stack, one a shortcut named like it)
 - `settings` (5011) — appsettings overrides, hot reload, per-app settings
 - `error` (5012) — problem-details error responses
 - `lan` (5013) — LAN scan discovery
@@ -91,6 +92,15 @@ own `appsettings.json`) plus demo stacks:
   and says what to write instead
 - `auth-rate-limited` (5022) — the sign-in attempt limit (429 as a problem
   document, and the right password refused too while the window is full)
+- `legacy-card-names` (5023) — a settings file written by an older build, whose
+  cards were named instead of keyed: the boot refuses it and names the section,
+  the entries and the key grammar
+
+The scenarios bind-mount their `appsettings.json`, and the dashboard rewrites it
+while they run, so a finished run leaves those fixtures modified. `git checkout
+-- e2e/scenarios/<name>/appsettings.json` before the next run: a leftover icon
+override or pinned order reads as a failing test, and the fixture it fails on is
+not the one under review.
 
 The `lighthouse/` scenario at the repo root (5015) is the same kind of
 standalone instance (own `appsettings.json`, own demo stacks), but the e2e

@@ -50,7 +50,7 @@ card.
 | `GET` | `/api/apps/logs?app=<key>` | Recent stdout/stderr of the app's containers, headed per container; returns `{ logs }` |
 | `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["<key>", "…"] }`; an empty list removes it |
 | `PUT` | `/api/apps/visibility?app=<key>` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
-| `PUT` | `/api/apps/settings?app=<key>` | Set display name, icon, and URL overrides of a runtime card — `{ "displayName", "icon", "url" }`; empty values clear the override |
+| `PUT` | `/api/apps/settings?app=<key>` | Set display name, icon, and URL overrides of a runtime card - `{ "displayName", "icon", "url" }`; a member the body leaves out is left as it is, an empty value clears that override (an empty icon is not empty: it pins "no icon") |
 | `POST` | `/api/apps/split?app=<key>` | Split services of a compose stack into their own cards — `{ "services": ["…"] }`; persisted in `DockerUI:AppSplits` |
 | `POST` | `/api/apps/join?app=<key>` | Join a split part back into its stack |
 
