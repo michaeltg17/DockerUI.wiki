@@ -307,6 +307,18 @@ Standard .NET config precedence still applies - `DockerUI__*`
 environment variables override the file (e.g.
 `DockerUI__PollIntervalSeconds=10`).
 
+One caveat about *how the file is edited*, because it looks like the reload is
+broken: a single-file bind mount (`- ./appsettings.json:/app/appsettings.json`)
+stays attached to the inode it was given when the container started, and tools
+that replace a file rather than write it - `git pull`, `git checkout`, an
+atomic-saving editor, `sed -i` - leave a new inode behind. The container then
+keeps serving the old content while your host path shows the new one. Recreate
+the container to adopt such an edit (`docker compose up -d --force-recreate`).
+The dashboard's own saves never hit this: they write a scratch file into the
+state directory and copy over the settings file in place, so an edit made in the
+UI is applied on the next poll with no restart. Compare the two copies when in
+doubt: `md5sum appsettings.json` and `docker exec <container> md5sum /app/appsettings.json`.
+
 ## App web URLs
 
 Each card links to the app's web UI when one can be determined:
