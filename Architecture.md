@@ -383,7 +383,13 @@ image happens to be recognized first (5).
   dashboard cannot change it. `auth-status-dialog.tsx` is the same answer from
   the dashboard menu (**Authentication**). There is no password form anywhere:
   the credential is the deployment's file.
-- `src/components/ui` - the shared UI kit: `app-menu` (context menu),
+- `src/components/ui` - the shared UI kit: `app-menu` (context menu - its trigger zone
+  is what its wrapper renders *in the DOM*, never what it nests in the component tree:
+  a card's dialogs are children of the card's component, which sits inside the dashboard
+  menu's wrapper, while the dialog's own DOM is portalled to `document.body`, and React
+  bubbles a portal's events up the component tree - so `handleContextMenu` ignores a
+  right-click whose target is outside `currentTarget`, or the dashboard's menu would open
+  behind a card's logs),
   `button`, `confirm-dialog`, `dialog` (portal, focus trap, escape,
   backdrop, stacked dialogs), `notifications` (top-right toasts + persistent
   spinner notifications), `spinner`.

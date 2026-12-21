@@ -88,6 +88,12 @@ Shortcut cards instead offer **Edit**, **Hide**, **Delete** (with a
 confirmation dialog), and — for LAN-discovered cards — **Rescan**, which
 re-fetches the service's page title and favicon.
 
+A card's menu answers a right-click on that card; the dashboard menu answers one on
+the apps area (its empty space and gaps included). A dialog belongs to neither surface:
+right-clicking inside a card's logs, an edit form or the icon picker opens no app menu
+behind it — the double right-click of selecting a word included — and the browser's own
+menu is free to answer there.
+
 ## Shortcuts
 
 - **Add shortcut** (dashboard menu, right-click empty space) opens a dialog
