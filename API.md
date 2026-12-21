@@ -20,6 +20,11 @@ change-password endpoint and no sign-out endpoint — a session ends when it exp
 or when the credential is rotated (each one carries a fingerprint of the credential
 that issued it). See [Authentication](Configuration#authentication) in the wiki.
 
+One trap when driving sign-in from a script: **the API route is `/api/auth/login`, not
+`/login`**. `/login` is the SPA's own route, and anything posted to it falls through to
+the fallback page — a `200` with HTML, which reads as a successful sign-in while no
+cookie was ever issued. Check for the `Set-Cookie` header, or for the JSON body.
+
 ## Apps (`/api/apps`)
 
 A card is addressed by its **card key**, never by a name: two cards can share a

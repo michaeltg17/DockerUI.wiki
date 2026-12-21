@@ -216,6 +216,14 @@ $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>
 `--verify-password` exits `0` when the password matches, `1` when it does not
 (script-testable), `2` when the command itself was incomplete.
 
+`printf '%s'` above is the careful form, and it is not required: the trailing line
+ending a shell or a pipe adds (`\n`, or `\r\n` from a Windows one) and a leading
+byte-order mark are trimmed before the password is hashed or checked, so
+`echo 'the password' | …` produces a verifier that the same password matches. Every
+other character is part of the password, leading and trailing spaces included — so a
+verifier that works when generated and fails when typed usually has an invisible
+character on one side, and `--verify-password` is how you tell which.
+
 The format is the standard one, not a Docker UI one: a hash from `argon2`,
 `mkpasswd -m argon2`, libsodium or PHP's `password_hash` is read the same way.
 What this build *accepts* is argon2id at PHC version 19, with a work factor at or
@@ -278,7 +286,9 @@ volume works at that path only because the image creates it first: a volume moun
 at a path the image never had comes up root-owned, and the dashboard runs as
 `1000`. An unwritable state directory is a **boot error naming the path** — a
 dashboard that quietly cannot write its state is a dashboard that signs everyone out
-on every restart and nobody notices.
+on every restart and nobody notices. It exits non-zero (`139`) rather than starting
+degraded, so under a restart policy the symptom is a crash loop: `read_only: true`
+without a writable `DataPath` is the usual way to hit it.
 
 Set it in the settings file **or** as `DockerUI__DataPath`, never both: the setting
 decides which mount the state lands in, and the mount is not visible in the file, so
@@ -451,10 +461,20 @@ Discovery is configured under `DockerUI:Lan`:
 | Key | Default | Description |
 | --- | --- | --- |
 | `DockerUI:Lan:Subnet` | *(auto)* | CIDR to probe (e.g. `192.168.1.0/24`); when omitted, the dashboard's own interface subnet is used |
-| `DockerUI:Lan:Ports` | common web ports (80, 443, 3000, 5000, 8000, 8080, 8123, 8443, 8888, 9000, 9090, 5173, 4200, 32400, 8096, 1337) | TCP ports to probe on each host; every port that answers becomes a card |
+| `DockerUI:Lan:Ports` | common web ports (80, 443, 3000, 5000, 8000, 8080, 8123, 8443, 8888, 9000, 9090, 5173, 4200, 32400, 8096, 1337) | TCP ports to probe on each host; every port that answers becomes a card. **What you write is the whole probe set** — a configured list replaces the built-in one, it does not extend it, and only an unset `Ports` falls back to those defaults |
 | `DockerUI:Lan:ProbeTimeoutMs` | `400` | Per-probe connect timeout in milliseconds |
 | `DockerUI:Lan:Mdns` | `true` | Also browse for mDNS-advertised `_http._tcp` / `_https._tcp` services |
 | `DockerUI:Lan:Excludes` | *(none)* | CIDRs to skip (e.g. `192.168.1.1/32` for the router) |
 
 The dashboard's own addresses are always skipped, and a subnet larger than
 `/8` is not scanned.
+
+**`Ports` decides what can ever be found.** A service that answers on a port this
+list does not name is never probed, so the honest answer to "why is X missing from
+the scan" is usually here. The list **replaces** the built-in defaults rather than
+adding to them, and that is deliberate: .NET configuration binds an array index-wise
+onto whatever instance the setting was constructed with, so a default list living on
+the property would survive underneath a shorter configured one - a settings file that
+named one port would still probe the tail of the built-in list, and deleting a port
+from the file would change nothing. The built-in ports are a constant that is applied
+only when `Ports` is unset, so what the file says is exactly what gets probed.
