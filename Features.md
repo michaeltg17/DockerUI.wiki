@@ -17,6 +17,12 @@
   projects. Both are shown, and both print what distinguishes them (their card
   key) under the title, so nothing is merged or silently dropped. See
   [Card keys](Configuration#card-keys).
+- A card that appeared after the dashboard's first look is marked **New** until
+  you interact with it - a menu action or opening it clears the mark. That covers
+  every kind of card: a stack that was just deployed, a shortcut that was just
+  added, and a service a scan just found. The mark is only ever a badge: nothing
+  is hidden or reordered by it, and it is stored in the state file, not in
+  `appsettings.json`.
 
 ## Live state
 
@@ -62,12 +68,14 @@ and survives restarts; cards not in the list follow alphabetically.
 
 ## App menu (per card)
 
-- **Edit** — change the app's display name, icon (via the icon picker), and
-  URL. The form starts from what the card's *settings* say, never from what the
-  card happens to show, so saving a form you did not change changes nothing: an
-  empty name or URL removes that override and the card goes back to the name and
-  address its runtime gives it. Persisted as that card's entry in the
-  `DockerUI:Apps` list (the entry whose `Key` is the card's key).
+- **Edit** — change the app's display name, icon (via the icon picker), color
+  (via the color row) and URL. The form starts from what the card's *settings*
+  say, never from what the card happens to show, so saving a form you did not
+  change changes nothing: an empty name or URL removes that override and the card
+  goes back to the name and address its runtime gives it, and **Auto** in the
+  color row removes that one and puts the card back on the color its identity
+  derives. Persisted as that card's entry in the `DockerUI:Apps` list (the entry
+  whose `Key` is the card's key).
 - **Start / Stop / Restart** — see above (stacks and containers only).
 - **Split** (stacks with more than one service) / **Join** (split parts) —
   see [Split & join](#split--join).
@@ -83,7 +91,7 @@ re-fetches the service's page title and favicon.
 ## Shortcuts
 
 - **Add shortcut** (dashboard menu, right-click empty space) opens a dialog
-  with name, URL, and an icon picker. The URL accepts bare domains -
+  with name, URL, an icon picker and a color row. The URL accepts bare domains -
   `example.com` is normalized to `https://example.com` - and any explicit URL
   scheme, so protocol-handler links like `vscode://`, `obs://startstream` or
   `magnet:?xt=...` work as app launchers: clicking the card hands the URL to
@@ -91,6 +99,11 @@ re-fetches the service's page title and favicon.
   protocol can get one on Windows via a small
   `HKCU\Software\Classes\<scheme>` registry entry pointing at the exe; for
   unregistered schemes the browser simply launches nothing.)
+- A new shortcut opens on a color no other card on the grid wears - the hue
+  furthest around the wheel from every card that is already shown - and its
+  preview tile shows exactly that, so what you see is what the card is created
+  wearing. Pick another from the row if you like: the chosen color is saved with
+  the shortcut. See [A card's color](Configuration#a-cards-color).
 - Shortcuts are stored in `appsettings.json` (`DockerUI:Shortcuts`) and show
   up as cards; they can be edited, hidden, and deleted from their card menu.
 - The icon picker lists every icon the dashboard can serve, with fuzzy

@@ -104,9 +104,11 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 - **Settings/** also owns the second file. `AppStateStore` (with the
   `ObservedState` / `ObservedCard` / `ObservedLanCard` model) is the single
   owner of `appstate.json`: `KnownApps` (the baseline for the **New** badge,
-  advanced when a snapshot is listed), the kubernetes spec snapshots and
-  pre-stop replica counts, and one `LanCards` record per LAN endpoint a scan
-  reached. It keeps the file in memory and re-reads it when it changes on disk —
+  advanced when a snapshot is listed — of every card kind, because a baseline is
+  a set of card keys, so a shortcut someone just added and a service a scan just
+  found are tagged exactly as a stack that was just deployed), the kubernetes
+  spec snapshots and pre-stop replica counts, and one `LanCards` record per LAN
+  endpoint a scan reached. It keeps the file in memory and re-reads it when it changes on disk —
   a kubernetes API write, or another process restoring a backup. `CardEntries` is
   the traversal both files' per-card lists share: they are lists whose entries
   carry a `Key` value, never objects named by a key, because the configuration
@@ -305,7 +307,15 @@ background.
 6. **Initials fallback** — no icon from any source; the background hue is
    `AppCatalog.IconHue(source, key)`: a hash of the card's source and card key,
    so the same card always gets the same color without storing anything (see
-   [Configuration](Configuration.md#app-icons)).
+   [Configuration](Configuration.md#a-cards-color)). The one hue that may be
+   stored is a `Color` member on the card's `DockerUI:Apps` entry, and only a
+   person puts it there — by hand or in a card's dialog, whose **Auto** removes
+   it again instead of writing the derived number. That is the whole difference
+   between a decided color and a derived one, and why a card nobody touched
+   still reproduces its color in a fresh process with an empty settings file.
+   `AppUserSettings.MaxIconHue` is the single bound: the settings validator
+   refuses a hand-written hue outside it at boot, and the verb that saves one
+   refuses it in a request.
 
 Rules 2, 3 and 5 can match more than one of a stack's containers, so the order
 they are walked in is part of the contract: `AppCatalog.BuildApp` walks the

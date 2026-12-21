@@ -11,7 +11,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
-| `DockerUI:Apps` | *(none)* | Per-card overrides for any card — a **list** whose entries each name the card by its **card key** in a `Key` member (see [Card keys](#card-keys)), plus `Name`, `Url`, `Icon`, `Hidden`, `Color` (an optional icon-hue override, 0-359 — the app never writes this key, see [App icons](#app-icons)). A shortcut or a discovered service is hidden and named here like a container is |
+| `DockerUI:Apps` | *(none)* | Per-card overrides for any card — a **list** whose entries each name the card by its **card key** in a `Key` member (see [Card keys](#card-keys)), plus `Name`, `Url`, `Icon`, `Hidden`, `Color` (the icon hue you chose for that card, 0-359 — set in the card's dialog or by hand; a hue the dashboard derives for itself is never written there, see [A card's color](#a-cards-color)). A shortcut or a discovered service is hidden and named here like a container is |
 | `DockerUI:Shortcuts` | *(none)* | The shortcut cards **you** made — a **list** of `Name`, `Url`, `Icon` entries (managed from the UI). Hiding or renaming one is a per-card setting like any other card's (`DockerUI:Apps`, keyed `Shortcut:<name>`); what a LAN scan discovered is not here, it is observed state (see [LAN discovery](#lan-discovery)) |
 | `DockerUI:Order` | *(none)* | Card keys listed here come first, in this order; everything else follows alphabetically (persisted by drag-and-drop) |
 | `DockerUI:AppSplits` | *(none)* | Services split out of compose stacks — a list naming each stack by its card key: `{ "Key": "Docker:<project>", "Services": [<service names>] }` (see [Split & join](#split--join)) |
@@ -78,8 +78,9 @@ all go in `appstate.json`, in the state directory (see
 [Files the dashboard writes](#files-the-dashboard-writes)).
 The line is deliberate: this file is the one you keep in git and read, so what
 lands in it is what you chose. Each write is immediately reloaded, so no restart
-is needed. Icon hues are *not* written: a card's default hue is derived from its
-identity (see [App icons](#app-icons)), so the file stays free of them. The
+is needed. A card's color is written there only when **you** chose one: the hue a
+card derives for itself never lands in the file, so an untouched grid stays free
+of it (see [A card's color](#a-cards-color)). The
 dashboard's **password** is the one thing this file may never hold, in either
 direction: the settings only say whether a sign-in is needed and which file holds
 the credential, and that file is mounted in read-only and never rewritten (see
@@ -419,12 +420,34 @@ Icons are resolved in this order (first match wins):
    deleting the stack and deploying it again, or starting the dashboard with an
    empty settings file. A read-only settings file changes nothing either. A
    shortcut's key is its name, so renaming a shortcut does move its card and
-   gives it a new hue.
+   gives it a new derived hue — a color *you* chose moves with the card instead
+   (see [A card's color](#a-cards-color)).
 
-To pin one of these hues, set `Color` (a hue, 0-359) on the card's
-`DockerUI:Apps` entry — the dashboard never writes that key itself. The section
-names runtime cards by their key, so this override covers docker and kubernetes
-cards; shortcut and LAN cards always use the derived hue.
+### A card's color
+
+A card wears the hue its identity derives until **you** choose one. Both dialogs —
+a shortcut's, and a card's Edit — carry a row of colors; picking one writes
+`Color` (a hue, 0-359) on that card's `DockerUI:Apps` entry, which is the same
+setting as naming the hue by hand, and every card has that dialog, so this covers
+docker, kubernetes, shortcut and LAN cards alike. **Auto** is the way back: it
+*removes the member* rather than writing the derived number, which is what keeps
+the file able to tell a color you chose from a color the dashboard derives.
+Nothing derived is ever written, so a grid nobody touched still comes back in the
+same colors in a fresh process with an empty settings file. A hand-written `Color`
+outside 0-359 is a boot error, like any other contradiction in that file.
+
+Two details worth knowing:
+
+- **A new shortcut starts in a color nothing else on the grid wears.** The dialog
+  opens with the hue furthest around the wheel from every card already shown, and
+  the tile above its fields shows exactly that — what the preview shows is what
+  the card is created wearing. That is deliberate: a new card that looks like its
+  neighbours is a card nobody finds.
+- **A color belongs to the card, not to the key it was first filed under.**
+  Renaming a shortcut moves its color, its hidden state and its other settings to
+  the new key. Choosing Auto *while* renaming does move the color once, because
+  the derived hue follows the new key — that part only ever happens when you ask
+  for Auto.
 
 To remap images to different icons, add entries to `DockerUI:Icons` in
 appsettings.json:

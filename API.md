@@ -55,25 +55,30 @@ card.
 | `GET` | `/api/apps/logs?app=<key>` | Recent stdout/stderr of the app's containers, headed per container; returns `{ logs }` |
 | `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["<key>", "…"] }`; an empty list removes it |
 | `PUT` | `/api/apps/visibility?app=<key>` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
-| `PUT` | `/api/apps/settings?app=<key>` | Set display name, icon, and URL overrides of a card - `{ "displayName", "icon", "url" }`, read as a JSON merge patch (RFC 7386): a member the body leaves out is left as it is, a string writes that override, and `null` removes it, so the card goes back to what its runtime resolves. An empty name or URL asks for the same removal; an empty icon does not - it is the operator's own "no icon", a setting of its own |
+| `PUT` | `/api/apps/settings?app=<key>` | Set the display name, icon, color and URL overrides of a card - `{ "displayName", "icon", "url", "color" }`, read as a JSON merge patch (RFC 7386): a member the body leaves out is left as it is, a value writes that override, and `null` removes it, so the card goes back to what its runtime resolves. An empty name or URL asks for the same removal; an empty icon does not - it is the operator's own "no icon", a setting of its own. `color` is a hue (0-359) or `null`, which is the dialog's **Auto**: it removes the member, so the card goes back to the hue the dashboard derives - the only way the file can tell a color that was chosen from one that was not |
 | `POST` | `/api/apps/split?app=<key>` | Split services of a compose stack into their own cards — `{ "services": ["…"] }`; persisted in `DockerUI:AppSplits` |
 | `POST` | `/api/apps/join?app=<key>` | Join a split part back into its stack |
 
 `AppDto` is `{ key, name, displayName, icon, state: "running" \| "stopped",
 url, services: [{ name, containerId, image, isRunning }], source: "docker" \|
-"shortcut" \| "lan", color, splitFrom, splitServices, iconOverride,
-urlOverride }`. `key` is the card's
+"kubernetes" \| "shortcut" \| "lan", color, isNew, splitFrom, splitServices,
+iconOverride, urlOverride, colorOverride }`. `key` is the card's
 identity above and the only member that is unique; `name` is what the runtime or
 the user calls the card, `displayName` what the grid titles it — neither is ever
 used to look anything up. `splitFrom` is the stack a split part was split from
 (null otherwise), `splitServices` the services split out of a stack card (empty
 otherwise), and `color` the card's icon hue (0-359): the `Color` member of the
 card's `DockerUI:Apps` entry when the settings carry one, otherwise a hue
-derived from `source` and `key`. `icon` and `url` are what the card **shows** —
-resolved from its settings and its runtime; `iconOverride` and `urlOverride` are
-what the card's operator **set** (null when nothing did, `""` for an explicit
-"no icon"). The edit dialog prefills from the overrides: a form prefilled from
-the resolved values would turn an ordinary save into an override nobody chose.
+derived from `source` and `key`. `isNew` is whether the card appeared after the
+dashboard's first look and has not been interacted with since (the baseline it is
+measured against is in the state file, see
+[Configuration](Configuration.md#files-the-dashboard-writes)). `icon`, `url` and
+`color` are what the card **shows** — resolved from its settings and its runtime;
+`iconOverride`, `urlOverride` and `colorOverride` are what the card's operator
+**set** (null when nothing did, `""` for an explicit "no icon"). The dialogs
+prefill from the overrides: a form prefilled from the resolved values would turn
+an ordinary save into an override nobody chose, and could not say what **Auto**
+would give back.
 
 ## Shortcuts (`/api/shortcuts`)
 
@@ -84,8 +89,8 @@ key (`Shortcut:<name>`) the app routes above use.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/shortcuts` | List shortcuts |
-| `POST` | `/api/shortcuts` | Create a shortcut (`{ name, url, icon? }`); 409 on a duplicate name |
-| `PUT` | `/api/shortcuts?name=<name>` | Update a shortcut's name, URL or icon |
+| `POST` | `/api/shortcuts` | Create a shortcut (`{ name, url, icon?, color? }`); 409 on a duplicate name. `color` is the hue chosen in the add dialog: it is written to the new card's `DockerUI:Apps` entry, not to the shortcut record — it travels here only because the card-settings verb needs a card key, and a shortcut that does not exist yet has none |
+| `PUT` | `/api/shortcuts?name=<name>` | Update a shortcut's name, URL or icon. Renaming re-keys that card's settings entry (`DockerUI:Apps`) with it, so its color, hidden state and other choices follow the card |
 | `DELETE` | `/api/shortcuts?name=<name>` | Delete a shortcut |
 
 Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
