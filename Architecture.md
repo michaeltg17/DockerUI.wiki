@@ -307,6 +307,14 @@ background.
    so the same card always gets the same color without storing anything (see
    [Configuration](Configuration.md#app-icons)).
 
+Rules 2, 3 and 5 can match more than one of a stack's containers, so the order
+they are walked in is part of the contract: `AppCatalog.BuildApp` walks the
+stack's containers in **service-name order** — the order the card lists its
+services in — never in the order the daemon happens to answer a container list,
+which changes when compose recreates a stack (it creates containers in
+parallel). A stack that keeps its services keeps its icon; the icon picker's
+**Auto** suggestion walks the same order, so it offers the icon the card shows.
+
 1–2 (and 3, which the user also configures) are explicit choices, so they
 beat the inference in 4–5: a wrong guess is just an odd icon, but overriding
 a deliberate choice would not be. Within the automatic sources, the user's

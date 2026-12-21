@@ -404,6 +404,13 @@ Icons are resolved in this order (first match wins):
    icons that is synced from the
    [Umbrel app store](https://github.com/getumbrel/umbrel-apps-gallery)
    (`ui/public/icons/`, served at `/icons/`).
+
+   When more than one container of a stack matches — a stack running `nginx`
+   and `redis`, both in the catalog — the winner is the image of the
+   alphabetically first **service** name in that stack, not whichever container
+   the daemon listed first. Compose creates containers in parallel, so that
+   order changes on every recreate; the service names in your compose file do
+   not. Rules 2 and 3 choose between a stack's containers the same way.
 6. **The initials fallback**: the app's initials on a colored background.
    The hue is derived from the card's identity (its source — `docker`,
    `kubernetes`, `shortcut` or `lan` — plus its card key), so the same card
