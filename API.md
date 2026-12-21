@@ -55,20 +55,25 @@ card.
 | `GET` | `/api/apps/logs?app=<key>` | Recent stdout/stderr of the app's containers, headed per container; returns `{ logs }` |
 | `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["<key>", "…"] }`; an empty list removes it |
 | `PUT` | `/api/apps/visibility?app=<key>` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
-| `PUT` | `/api/apps/settings?app=<key>` | Set display name, icon, and URL overrides of a runtime card - `{ "displayName", "icon", "url" }`; a member the body leaves out is left as it is, an empty value clears that override (an empty icon is not empty: it pins "no icon") |
+| `PUT` | `/api/apps/settings?app=<key>` | Set display name, icon, and URL overrides of a card - `{ "displayName", "icon", "url" }`, read as a JSON merge patch (RFC 7386): a member the body leaves out is left as it is, a string writes that override, and `null` removes it, so the card goes back to what its runtime resolves. An empty name or URL asks for the same removal; an empty icon does not - it is the operator's own "no icon", a setting of its own |
 | `POST` | `/api/apps/split?app=<key>` | Split services of a compose stack into their own cards — `{ "services": ["…"] }`; persisted in `DockerUI:AppSplits` |
 | `POST` | `/api/apps/join?app=<key>` | Join a split part back into its stack |
 
 `AppDto` is `{ key, name, displayName, icon, state: "running" \| "stopped",
 url, services: [{ name, containerId, image, isRunning }], source: "docker" \|
-"shortcut" \| "lan", color, splitFrom, splitServices }`. `key` is the card's
+"shortcut" \| "lan", color, splitFrom, splitServices, iconOverride,
+urlOverride }`. `key` is the card's
 identity above and the only member that is unique; `name` is what the runtime or
 the user calls the card, `displayName` what the grid titles it — neither is ever
 used to look anything up. `splitFrom` is the stack a split part was split from
 (null otherwise), `splitServices` the services split out of a stack card (empty
 otherwise), and `color` the card's icon hue (0-359): the `Color` member of the
 card's `DockerUI:Apps` entry when the settings carry one, otherwise a hue
-derived from `source` and `key`.
+derived from `source` and `key`. `icon` and `url` are what the card **shows** —
+resolved from its settings and its runtime; `iconOverride` and `urlOverride` are
+what the card's operator **set** (null when nothing did, `""` for an explicit
+"no icon"). The edit dialog prefills from the overrides: a form prefilled from
+the resolved values would turn an ordinary save into an override nobody chose.
 
 ## Shortcuts (`/api/shortcuts`)
 

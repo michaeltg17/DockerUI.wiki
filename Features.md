@@ -63,8 +63,11 @@ and survives restarts; cards not in the list follow alphabetically.
 ## App menu (per card)
 
 - **Edit** — change the app's display name, icon (via the icon picker), and
-  URL; empty fields fall back to the resolved defaults. Persisted as that card's
-  entry in the `DockerUI:Apps` list (the entry whose `Key` is the card's key).
+  URL. The form starts from what the card's *settings* say, never from what the
+  card happens to show, so saving a form you did not change changes nothing: an
+  empty name or URL removes that override and the card goes back to the name and
+  address its runtime gives it. Persisted as that card's entry in the
+  `DockerUI:Apps` list (the entry whose `Key` is the card's key).
 - **Start / Stop / Restart** — see above (stacks and containers only).
 - **Split** (stacks with more than one service) / **Join** (split parts) —
   see [Split & join](#split--join).
@@ -94,6 +97,13 @@ re-fetches the service's page title and favicon.
   name-based search and a "None" option. An **Auto** button picks the icon
   the dashboard itself resolves for the name (and the app's container
   images), using the same catalogs that give app cards their icons.
+- A card's icon has three answers and the picker marks the one it holds: a
+  chosen icon is marked in the grid, **None** is marked when the card was told
+  to have no icon, and **Auto** is marked while the card has no icon setting at
+  all. For an app card Auto *removes* the choice, so the card follows its
+  runtime again - the same image and labels that gave it an icon today give it
+  one after the next deploy. A shortcut has no runtime to follow, so there Auto
+  pins the icon it suggests.
 
 ## LAN discovery
 

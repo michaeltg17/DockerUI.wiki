@@ -282,7 +282,11 @@ background.
 
 1. **The `Icon` of the card's `DockerUI:Apps` entry** (the entry whose `Key` is the card's
    key) in appsettings.json, or set via **Edit** in the UI: that card gets this icon,
-   whatever runs in it. Any URL or data URI.
+   whatever runs in it. Any URL or data URI. That member is tri-state, and the three
+   answers are different settings: a path is that icon, an **empty** value is the
+   operator's own "no icon" (it suppresses the inference below), and **no member at
+   all** is no decision — which is what the picker's **Auto** restores, and what lets
+   2–5 decide again tomorrow when the stack's images change.
 2. **The `dockerui.icon` container label** — the same per-stack override, but
    declared on a container in the stack's own `docker-compose.yml`, so it
    travels with the stack. First non-empty label across the stack's

@@ -334,7 +334,9 @@ doubt: `md5sum appsettings.json` and `docker exec <container> md5sum /app/appset
 Each card links to the app's web UI when one can be determined:
 
 1. **The `Url` of the card's `DockerUI:Apps` entry** (the entry whose `Key` is the card's key)
-   in appsettings.json, or set via **Edit** in the UI, if configured.
+   in appsettings.json, or set via **Edit** in the UI, if configured. Leaving the URL
+   field empty in **Edit** removes that member, so the card links to the port rule
+   below again.
 2. **Auto-detected**: when one of the stack's running containers publishes a
    TCP port, the link uses the first published port from the common web
    ports (80, 8080, 3000, 8000, 5000, 8888, 9000, 9090, 5173, 4200, 443,
@@ -372,7 +374,11 @@ file) is ignored until it is joined.
 Icons are resolved in this order (first match wins):
 
 1. **The `Icon` of the card's `DockerUI:Apps` entry** (the entry whose `Key` is the
-   card's key) in appsettings.json, or set via **Edit** in the UI.
+   card's key) in appsettings.json, or set via **Edit** in the UI. That member has
+   three states, and they are three settings: a path is that icon; an empty value
+   (`"Icon": ""`) is your own "no icon", which hides what the rules below would
+   resolve; and no `Icon` member at all is no decision, so the rules below decide —
+   which is what **Auto** in the icon picker puts you back to.
 2. **The `dockerui.icon` label** on any container of the stack — any URL or
    data URI:
 
