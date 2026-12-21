@@ -103,6 +103,13 @@ re-fetches the service's page title and favicon.
   gives two cards, and a host that already has a card is not skipped - the
   scan compares endpoints, not titles, so a second service on a known host is
   still found.
+- A discovered card is named by what the service serves: its page title, then
+  its social meta titles, its application name, its first heading, then its
+  site name. The page is read as bytes and decoded here, so a service that
+  declares a charset this runtime does not know (`charset=utf8`, which some
+  real services send) still gives up its title and its icon. A service with
+  no page to read is named by its address, and **Rescan** on its card reads
+  the page again.
 - The scan shows a persistent notification with a spinner until it finishes,
   then a summary of what was found/added.
 - LAN cards persist like shortcuts; **Rescan** on a card re-fetches its

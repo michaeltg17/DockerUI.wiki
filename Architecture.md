@@ -114,12 +114,14 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 - **Features/Lan** — `LanScanner` probes a subnet over TCP and browses mDNS
   (`_http._tcp` / `_https._tcp`), yielding one finding per *open endpoint*: a
   host answering on two probed ports is two services, not one; `LanEnricher`
-  fetches a service's page
-  title and favicon; `LanService` orchestrates a scan (dedupe by the endpoint a
-  card would open rather than by a title, skip an endpoint a container's mapping
-  or a saved shortcut already opens, record what each endpoint shows under
-  `LanCards` in `appstate.json`, broadcast). Endpoints: `POST /api/lan/scan`,
-  `POST /api/lan/rescan?app=`.
+  fetches a service's page title and favicon — it reads the page as bytes and
+  decodes them itself (the declared charset when the runtime knows that name,
+  UTF-8 otherwise), so a `Content-Type` that names a charset it does not know
+  cannot cost a card its name; `LanService` orchestrates a scan (dedupe by the
+  endpoint a card would open rather than by a title, skip an endpoint a
+  container's mapping or a saved shortcut already opens, record what each
+  endpoint shows under `LanCards` in `appstate.json`, broadcast). Endpoints:
+  `POST /api/lan/scan`, `POST /api/lan/rescan?app=`.
 - **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
   restart or stop the dashboard's own app: its container in docker mode
   (located by `OwnContainer` among the running containers), its pod in
