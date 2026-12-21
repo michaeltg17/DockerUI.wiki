@@ -358,6 +358,13 @@ image happens to be recognized first (5).
     than one card) and `describeCardKey(key)` (the readable form printed as that
     card's subtitle). Nothing is hidden when two cards share a title; they are
     labelled instead.
+  - `log-lines.tsx` — the lines of a logs dialog as its search filters them. It
+    parses the `=== <unit> ===` heading the API writes between the units of a
+    multi-unit card (a single-container card's lines carry no heading), so a search
+    keeps every line containing the term *and the heading of the unit it came
+    from* — the container an answer belongs to is part of the answer. The term is
+    never sent to the API: a search filters the text the read already returned, so
+    typing costs nothing and the read stays what it was.
   - `api/` — thin typed wrappers, one module per endpoint (apps, actions,
     order, visibility, settings, shortcuts, LAN, self, logs, icons). A card is
     passed as `?app=<key>`; a shortcut record as `?name=<name>`.

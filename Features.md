@@ -79,8 +79,18 @@ and survives restarts; cards not in the list follow alphabetically.
 - **Start / Stop / Restart** — see above (stacks and containers only).
 - **Split** (stacks with more than one service) / **Join** (split parts) —
   see [Split & join](#split--join).
-- **View logs** — the recent stdout/stderr of the app's containers in a
-  dialog, per-container, scrolled to the newest lines.
+- **View logs** - the recent stdout/stderr of the app's containers in a
+  dialog, per-container, scrolled to the newest lines. The dialog has a
+  **search** field: as you type, only the lines containing the term (case
+  insensitive) stay, each still under the heading that names its container -
+  a stack's units are headed, a single-container card has one unnamed set of
+  lines - and the field says how many lines of the read it kept. A container
+  whose lines contain nothing of the term leaves the view entirely: which
+  container an answer came from is part of the answer. A term no line contains
+  says so instead of showing an empty panel, and clearing the field shows the
+  whole read again. The term is never sent to the API; it filters what the read
+  already returned, so **Refresh** while searching re-reads and re-filters. (The
+  same field is in [Dashboard logs](#dashboard-logs).)
 - **Hide** — removes the card from the dashboard; restore it from the
   **View hidden apps** dialog.
 
@@ -177,7 +187,10 @@ persists it as `DockerUI:Name` (default: "Docker UI").
 
 ## Dashboard logs
 
-**View logs** (dashboard menu) shows the dashboard's own container logs.
+**View logs** (dashboard menu) shows the dashboard's own container logs, with the
+same search field as a card's logs. Those are one container's lines, so there are no
+per-container headings - the term simply leaves the matching lines, or says that none
+match.
 
 ## Version
 
