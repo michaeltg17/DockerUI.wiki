@@ -260,11 +260,13 @@ none of them is a credential:
   session.
 - `appstate.json` — what the dashboard **observed**, as opposed to what you chose: the
   cards it has seen (`KnownApps`, which is what makes a later one look **New**), per
-  card what it measured about it — a kubernetes workload's replica count before its
-  last stop, a standalone pod's spec snapshot — and one `LanCards` record per endpoint
-  a LAN scan reached (its url, page title, favicon). Like the two above it is the
+  card what it measured about it - a kubernetes workload's replica count before its
+  last stop, a standalone pod's spec snapshot - and one `LanCards` record for each
+  discovered card, keyed by the endpoint you chose to make a card (its url, page
+  title, favicon). What a LAN scan merely *reached* is not stored anywhere: that list
+  lives in memory and ends with the process. Like the two above it is the
   program's own file: it is not meant to be edited or committed, deleting it costs the
-  observations and nothing else (the next scan rewrites the records, and the first
+  observations and nothing else (a scan is only ever one click away, and the first
   observation after that is a baseline rather than a change), and a file it cannot read
   is reported and treated as empty instead of refusing to start. Its per-card lists are
   the same shape as the settings file's — entries carrying a `Key` value, because a card
@@ -467,22 +469,35 @@ generated files.
 
 ## LAN discovery
 
-The dashboard can discover web services on your LAN on demand: pick **Scan
-LAN** from the dashboard menu and it probes the subnet for open ports, records
-each service it reached, and adds it as a card carrying that service's page
-title and favicon. One service is one card: a host
+The dashboard can discover the services on your LAN on demand: pick **LAN
+Scanner** from the dashboard menu, say what to look at (a subnet, or nothing —
+which means the most common home range — and a port range, or nothing, which
+means every port), and **Start scan** runs it as a job the dashboard owns. It
+first asks which addresses are there at all, then sweeps the ports of the ones
+that answered, and says what it has reached while it works. A scan that is still
+running can be stopped where it stands, and it keeps its list until the dashboard
+restarts: closing the dialog stops nothing, and reopening it shows the same list.
+
+**Nothing a scan found becomes a card until you choose it.** Its list has a
+section for the web services it found, one for the endpoints that speak no HTTP
+(SSH, SMB, a database — named by the port they usually mean), and one for the
+addresses that already have a card, which says what covers them. Select rows —
+click, or ctrl/shift for several — and **Add** makes those cards, or **Hide**
+records that you saw the endpoint and do not want it on the grid. An address a
+deployed app or a saved shortcut already opens is not offered again; **Add
+anyway** on such a row is how you name one address twice on purpose. One service
+is one card: a host
 answering on two probed ports gives two cards, keyed by the endpoint
 each one opens (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`) - the bare
 address as the display name's base for an ordinary web port (80, 443) and `address:port` for any
 other, so two services on one host are never collapsed into one card that lost the
-second. A scan skips an
-endpoint a card already opens — a container's published port, or a shortcut you
-saved that opens it — which is why re-scanning does not duplicate
-anything it found before - and why it does not skip a second service just
-because it lives on a host that already has a card. If that shortcut or container goes away,
-the next scan discovers the endpoint again.
+second. The list tells you what already has a card — a container's published port, or a shortcut you
+saved that opens it — matched by the endpoint, not by a title, which is why re-scanning does not
+offer the same endpoint twice - and why it does not hide a second service just
+because it lives on a host that already has a card.
 
-What a scan *saw* is recorded in `appstate.json` (one `LanCards` entry per endpoint: its
+What a scan *reached* is a list, held in memory until the dashboard restarts; what you *made* of one
+of its rows is recorded in `appstate.json` (one `LanCards` entry per endpoint that became a card: its
 url, the page title, its favicon), not in `appsettings.json`: the scan is the dashboard
 looking at your network, and that file is only ever what you wrote. What you *choose*
 about a discovered card is an ordinary per-card setting - hide it, rename it, give it an
@@ -492,12 +507,14 @@ never touches your choice. A discovered card has no Delete action for the same r
 there is no record of it to delete: hide it, or it comes back with the endpoint. A card's
 **Rescan** action re-fetches what that one endpoint shows.
 
-Discovery is configured under `DockerUI:Lan`:
+Discovery is configured under `DockerUI:Lan` — only what is true of your network.
+What one scan looks at (its subnet and its ports) belongs to that scan and is
+typed into the dialog; neither is written back, so the subnet you saved stays the
+subnet the dialog starts from.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `DockerUI:Lan:Subnet` | *(auto)* | CIDR to probe (e.g. `192.168.1.0/24`); when omitted, the dashboard's own interface subnet is used |
-| `DockerUI:Lan:Ports` | common web ports (80, 443, 3000, 5000, 8000, 8080, 8123, 8443, 8888, 9000, 9090, 5173, 4200, 32400, 8096, 1337) | TCP ports to probe on each host; every port that answers becomes a card. **What you write is the whole probe set** — a configured list replaces the built-in one, it does not extend it, and only an unset `Ports` falls back to those defaults |
+| `DockerUI:Lan:Subnet` | *(none)* | The CIDR the scanner's dialog starts with (e.g. `192.168.1.0/24`). With no subnet typed, a scan uses `192.168.1.0/24` |
 | `DockerUI:Lan:ProbeTimeoutMs` | `400` | Per-probe connect timeout in milliseconds |
 | `DockerUI:Lan:Mdns` | `true` | Also browse for mDNS-advertised `_http._tcp` / `_https._tcp` services |
 | `DockerUI:Lan:Excludes` | *(none)* | CIDRs to skip (e.g. `192.168.1.1/32` for the router) |

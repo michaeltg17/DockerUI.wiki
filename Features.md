@@ -120,12 +120,25 @@ re-fetches the service's page title and favicon.
 
 ## LAN discovery
 
-- **Scan LAN** (dashboard menu) probes the configured subnet for open web
-  ports (and browses mDNS) and adds each found service as a card, enriched
-  with the service's page title and favicon. A host serving two probed ports
-  gives two cards, and a host that already has a card is not skipped - the
-  scan compares endpoints, not titles, so a second service on a known host is
-  still found.
+- **LAN Scanner** (dashboard menu) opens a dialog that runs a scan of the network
+  as a job the dashboard owns: type a subnet (empty means the most common home
+  range) and a port range (empty means every port), and it first asks which
+  addresses answer at all, then sweeps the ports of the ones that did, and
+  reports what it has reached while it works. A scan can be stopped where it
+  stands, keeps its list while the dashboard runs, and closing the dialog stops
+  nothing — reopening it shows the same list, including one still running. Only
+  one scan runs at a time.
+- **Nothing is added by a scan.** Its list has a section for the web services it
+  reached, a collapsed section for the endpoints that speak no HTTP (SSH, SMB, a
+  database — named by the port they usually mean), and a collapsed section for
+  addresses that already have a card, which says what covers them. Select rows
+  with a click, ctrl-click or shift-range, and **Add** makes those cards, or
+  **Hide** records that you saw the endpoint and do not want it. A host serving
+  two ports gives two rows, and a host that already has a card is not skipped —
+  the list compares endpoints, not titles, so a second service on a known host
+  still appears. An address a deployed app or one of your shortcuts already opens
+  is not offered again; **Add anyway** on such a row is how you name one address
+  twice on purpose.
 - A discovered card is named by what the service serves: its page title, then
   its social meta titles, its application name, its first heading, then its
   site name. The page is read as bytes and decoded here, so a service that
@@ -133,10 +146,10 @@ re-fetches the service's page title and favicon.
   real services send) still gives up its title and its icon. A service with
   no page to read is named by its address, and **Rescan** on its card reads
   the page again.
-- The scan shows a persistent notification with a spinner until it finishes,
-  then a summary of what was found/added.
-- LAN cards persist like shortcuts; **Rescan** on a card re-fetches its
-  title and favicon.
+- A discovered card persists like a shortcut, and taking it back is hiding it
+  like any other card: there is no separate list of discovered services to
+  undo, because the scan's list is only what it saw. **Rescan** on a card
+  re-fetches its title and favicon.
 
 ## Hidden apps
 
@@ -198,5 +211,6 @@ instance. It is disabled when the dashboard is not running in a container.
 ## Notifications
 
 Toasts appear top right for errors and state feedback; long-running actions
-(e.g. a LAN scan) show a persistent notification with a running spinner
-until they complete.
+show a persistent notification with a running spinner until they complete. A
+scan is not one of them: its progress belongs to the dialog that started it,
+which is where the counts are shown.

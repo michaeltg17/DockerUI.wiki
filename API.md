@@ -99,16 +99,27 @@ Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/api/lan/scan` | Scan the LAN, auto-add new services as `lan` cards, and enrich them; returns `{ found, added }` |
-| `POST` | `/api/lan/rescan?name=<name>` | Re-fetch the title and favicon of a discovered service by its shortcut name |
+| `GET` | `/api/lan/scan` | The scan this process is running, or the last one it finished: `stage` (`idle`/`running`/`completed`/`cancelled`/`failed`), the `options` it was given, its `progress` counts and its `rows` |
+| `POST` | `/api/lan/scan` | Start a scan. Body: `{ subnet?, ports?: { from, to } }` - an absent subnet is `192.168.1.0/24`, an absent range is every port. Answers the snapshot; `409` while a scan runs |
+| `POST` | `/api/lan/scan/cancel` | Stop the running scan where it stands; what it already reached stays in its list |
+| `POST` | `/api/lan/scan/add` | Make cards of the selected rows. Body: `{ keys: ["Lan:<host>:<port>", …], hidden }`. Writes the `LanCards` record and, when `hidden`, the card's `Hidden` setting; answers `{ keys, hidden }` |
+| `POST` | `/api/lan/rescan?app=<key>` | Re-fetch the title and favicon of one discovered card, by its card key |
 
-One service on one host is one card: a host answering on two ports gives two
-cards (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`). A card is titled by
+A scan is a job, not a request that answers with cards: it runs in the background,
+pushes `lanScanUpdated` over the hub with the same snapshot `GET /api/lan/scan`
+returns, and holds its rows in memory until the dashboard restarts. Nothing
+becomes a card until a row is passed to `/api/lan/scan/add`. A row carries the
+key of the card it would become, what its page said (`name`, `title`, `icon`),
+whether it speaks HTTP (`kind`: `web` or `other`) and, when the address already
+has a card, why (`coverage`: `coveredByRuntime`, `existingShortcut`,
+`existingCard`, with `coveredBy` naming the card).
+
+One service on one host is one row and one card: a host answering on two ports gives
+two cards (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`). A card is titled by
 what it serves - the page title the enrichment finds, and its endpoint
 (`192.168.1.20` for port 80/443, `192.168.1.20:8090` for any other port) as the
 name it is saved under, so two services on one host never arrive as one card that
-lost the second. A scan skips an endpoint a card already opens — matched by the
-endpoint, not by a title.
+lost the second. Endpoints are matched by `(host, port)`, never by a title.
 
 ## Settings & self (`/api/settings`, `/api/self`)
 
@@ -139,8 +150,11 @@ set by a settings file.
 ## Real-time updates
 
 The SignalR hub at `/api/apps/hub` pushes `appsUpdated` (the full app list)
-to every connected client whenever the daemon state changes. The payload
-shape matches the `GET /api/apps` response (camelCase, enums as strings).
+to every connected client whenever the daemon state changes, and
+`lanScanUpdated` (the same snapshot as `GET /api/lan/scan`) while the LAN scan
+works and when it stops. Both payloads
+match the shape of the matching `GET` (camelCase, enums as strings), so a client
+has nothing to merge.
 
 ## Errors
 

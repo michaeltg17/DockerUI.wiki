@@ -105,25 +105,39 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   `ObservedState` / `ObservedCard` / `ObservedLanCard` model) is the single
   owner of `appstate.json`: `KnownApps` (the baseline for the **New** badge,
   advanced when a snapshot is listed — of every card kind, because a baseline is
-  a set of card keys, so a shortcut someone just added and a service a scan just
-  found are tagged exactly as a stack that was just deployed), the kubernetes
-  spec snapshots and pre-stop replica counts, and one `LanCards` record per LAN
-  endpoint a scan reached. It keeps the file in memory and re-reads it when it changes on disk —
+  a set of card keys, so a shortcut someone just added and a discovered card
+  someone just made are tagged exactly as a stack that was just deployed), the kubernetes
+  spec snapshots and pre-stop replica counts, and one `LanCards` record for each
+  discovered card — for each endpoint a person turned into a card, never for
+  every endpoint a scan happened to reach. It keeps the file in memory and re-reads it when it changes on disk —
   a kubernetes API write, or another process restoring a backup. `CardEntries` is
   the traversal both files' per-card lists share: they are lists whose entries
   carry a `Key` value, never objects named by a key, because the configuration
   system splits JSON property names on ':'.
-- **Features/Lan** — `LanScanner` probes a subnet over TCP and browses mDNS
+- **Features/Lan** — `LanScanner` runs a scan in two passes and browses mDNS
   (`_http._tcp` / `_https._tcp`), yielding one finding per *open endpoint*: a
-  host answering on two probed ports is two services, not one; `LanEnricher`
+  host answering on two probed ports is two findings, not one. The first pass asks
+  which addresses answer at all (an ICMP echo over a `SOCK_DGRAM` socket —
+  `System.Net.NetworkInformation.Ping` shells out to a `ping` program the runtime
+  image does not have; where such a socket is refused the pass is abandoned and
+  every address goes on to the port sweep, since a scan that reached nobody would
+  hide every machine rather than report none), the second sweeps the ports of the
+  ones that answered, popular and plumbing ports first. A port that speaks no
+  HTTP is reported, not dropped: `kind` says which is which.
+  `LanEnricher`
   fetches a service's page title and favicon — it reads the page as bytes and
   decodes them itself (the declared charset when the runtime knows that name,
   UTF-8 otherwise), so a `Content-Type` that names a charset it does not know
-  cannot cost a card its name; `LanService` orchestrates a scan (dedupe by the
-  endpoint a card would open rather than by a title, skip an endpoint a
-  container's mapping or a saved shortcut already opens, record what each
-  endpoint shows under `LanCards` in `appstate.json`, broadcast). Endpoints:
-  `POST /api/lan/scan`, `POST /api/lan/rescan?app=`.
+  cannot cost a card its name; it also says whether the endpoint answered HTTP at
+  all, which is the only thing that separates a service from a socket.
+  `LanService` owns the job: one scan at a time (a second start is a 409), stoppable
+  mid-flight, its rows held in memory for the process and pushed over the hub as
+  its counts move. An endpoint another card already opens is marked with the reason
+  (`coveredByRuntime` / `existingShortcut` / `existingCard`), not hidden — matching is
+  by the endpoint, never by a title. Only the rows a person selects write anything:
+  one `LanCards` record per card in `appstate.json` plus that card's `Hidden`
+  setting. Endpoints: `GET`/`POST /api/lan/scan`,
+  `POST /api/lan/scan/cancel`, `POST /api/lan/scan/add`, `POST /api/lan/rescan?app=`.
 - **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
   restart or stop the dashboard's own app: its container in docker mode
   (located by `OwnContainer` among the running containers), its pod in
