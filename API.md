@@ -55,7 +55,7 @@ card.
 | `GET` | `/api/apps/logs?app=<key>` | Recent stdout/stderr of the app's containers, headed per container; returns `{ logs }` |
 | `PUT` | `/api/apps/order` | Set the custom display order — `{ "order": ["<key>", "…"] }`; an empty list removes it |
 | `PUT` | `/api/apps/visibility?app=<key>` | Show/hide an app or shortcut — `{ "hidden": true \| false }` |
-| `PUT` | `/api/apps/settings?app=<key>` | Set the display name, icon, color and URL overrides of a card - `{ "displayName", "icon", "url", "color" }`, read as a JSON merge patch (RFC 7386): a member the body leaves out is left as it is, a value writes that override, and `null` removes it, so the card goes back to what its runtime resolves. An empty name or URL asks for the same removal; an empty icon does not - it is the operator's own "no icon", a setting of its own. `color` is a hue (0-359) or `null`, which is the dialog's **Auto**: it removes the member, so the card goes back to the hue the dashboard derives - the only way the file can tell a color that was chosen from one that was not |
+| `PUT` | `/api/apps/settings?app=<key>` | Set the display name, icon, color and URL overrides of a card - `{ "displayName", "icon", "url", "color" }`, read as a JSON merge patch (RFC 7386): a member the body leaves out is left as it is, a value writes that override, and `null` removes it, so the card goes back to what its runtime resolves. An empty name or URL asks for the same removal; an empty icon does not - it is the operator's own "no icon", a setting of its own. A `url` that is not an absolute URL, and is not empty, is 400 with the same sentence a shortcut's url gets: the dashboard's own dialog prefixes what a person types with https, so that guard is for the client that has no dialog. `color` is a hue (0-359) or `null`, which is the dialog's **Auto**: it removes the member, so the card goes back to the hue the dashboard derives - the only way the file can tell a color that was chosen from one that was not |
 | `POST` | `/api/apps/split?app=<key>` | Split services of a compose stack into their own cards — `{ "services": ["…"] }`; persisted in `DockerUI:AppSplits` |
 | `POST` | `/api/apps/join?app=<key>` | Join a split part back into its stack |
 
@@ -93,7 +93,11 @@ key (`Shortcut:<name>`) the app routes above use.
 | `PUT` | `/api/shortcuts?name=<name>` | Update a shortcut's name, URL or icon. Renaming re-keys that card's settings entry (`DockerUI:Apps`) with it, so its color, hidden state and other choices follow the card |
 | `DELETE` | `/api/shortcuts?name=<name>` | Delete a shortcut |
 
-Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`).
+Shortcuts are persisted in `appsettings.json` (`DockerUI:Shortcuts`). A `url` here is held to the
+same rule as a card's url override above: it must already be an absolute URL, or the request is 400
+with the shape it wanted - a stored string that cannot be opened is a card that opens nothing. (The
+guard runs on the verbs, not when the settings file is read: a hand-written `url` in
+`DockerUI:Shortcuts` is used as it stands.)
 
 ## LAN (`/api/lan`)
 
@@ -147,6 +151,11 @@ set by a settings file.
 | `GET` | `/health/live` | Liveness probe |
 | `GET` | `/health/ready` | Readiness probe (pings the Docker daemon) |
 
+Both are answered **without a session**, even when the dashboard requires a password: their callers
+are the image's own `HEALTHCHECK` and an orchestrator's probes, and neither can sign in. A locked
+dashboard that answered 401 here would report itself unhealthy - on Kubernetes its Service stops
+routing and its liveness probe restarts it forever.
+
 ## Real-time updates
 
 The SignalR hub at `/api/apps/hub` pushes `appsUpdated` (the full app list)
@@ -162,6 +171,12 @@ Errors are returned as RFC 9457 `application/problem+json` with the human
 message in `detail`: `DaemonUnavailableException` → 503,
 `NotFoundException` → 404, `ConflictException` → 409, bad request values →
 400, anything unexpected (incl. `DockerUIException`) → 500.
+
+A path under `/api` that no endpoint owns is one of those errors, not a page: it answers 404 with
+`detail` `"The API route '<path>' was not found."`. (It used to answer the SPA document with a 200,
+which a browser never notices and a script reads as a successful answer.) A path outside `/api` is
+still the SPA document - that is how a deep link survives a refresh. Because the SPA fallback matches
+every path, a route asked with the wrong verb is answered the same way, as a route that is not there.
 
 Auth failures use the same shape: 401 with `detail` `"Not signed in."` (no
 session, or one that a rotated credential ended) and `"Incorrect password."` for a
