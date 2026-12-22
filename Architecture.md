@@ -69,7 +69,14 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
     against the normalized icon file names, then fuzzy: boundary
     prefix/suffix, token subset, Levenshtein similarity ≥ 0.8 via
     FuzzySharp). `IconMappingLoader` loads the built-in image → icon catalog
-    (`app-icons.json`) embedded in the assembly.
+    (`app-icons.json`) embedded in the assembly. Its two reads are endpoints of their
+    own, one file each under `Icons/Endpoints/`: `GetIconsEndpoint` (`GET /api/icons`,
+    every path the picker may offer) and `GetSuggestedIconEndpoint`
+    (`GET /api/icons/suggest?name=&image=`, the icon the catalogs would resolve for
+    that form state). The url is the catalog's — a side-effect-free read whose input is
+    the name and images a dialog is typing, not an app — so it is not under
+    `/api/apps/{key}`, which would reserve a literal segment from user-chosen names;
+    the folder is the Apps feature's ownership, where the catalogs live.
   - `Background/AppStateMonitor` — `BackgroundService` that polls
     `AppService.GetAppsAsync`, serializes the result, and broadcasts over
     SignalR only when the JSON changed. Also implements `IAppStateMonitor`
@@ -89,9 +96,8 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   per-card setting any other card's has (`DockerUI:Apps`, keyed `Shortcut:<name>`),
   and `AppService.BuildShortcutApps` merges that intent in when it builds the cards.
   What a LAN scan observed is not a shortcut: it is a record in `appstate.json`.
-  `IconsEndpoint` (`GET /api/icons`, `GET /api/icons/suggest`) lists the
-  icons available to the icon picker and suggests the one the catalogs
-  resolve for a name/images.
+  The icon reads the picker uses are not here either: they belong to the Apps
+  feature (`Features/Apps/Icons/Endpoints`), because they read its catalogs.
 - **Features/Settings** — `GET /api/settings` (current settings + the
   dashboard's own project name) and `PUT /api/settings/name`.
   `SettingsStore` is the single writer of `appsettings.json`: per-card
