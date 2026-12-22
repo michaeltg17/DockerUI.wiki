@@ -80,7 +80,14 @@ and survives restarts; cards not in the list follow alphabetically.
 - **Split** (stacks with more than one service) / **Join** (split parts) —
   see [Split & join](#split--join).
 - **View logs** - the recent stdout/stderr of the app's containers in a
-  dialog, per-container, scrolled to the newest lines. The dialog has a
+  dialog, per-container, opened at the newest lines. The view is a
+  **terminal**, so a container that redraws one status line (a progress bar, a
+  throbber, a spinner) shows that line the way `docker logs` on a real terminal
+  shows it - the frame that survived the redraws - instead of thousands of dead
+  frames of it. A read is bounded by **bytes** as well as by lines, because a
+  line has no size: "the last 500 lines" of such a container is one line of
+  megabytes. When older output was dropped the dialog says so rather than
+  looking like the whole log. The dialog has a
   **search** field: as you type, only the lines containing the term (case
   insensitive) stay, each still under the heading that names its container -
   a stack's units are headed, a single-container card has one unnamed set of
@@ -190,7 +197,9 @@ persists it as `DockerUI:Name` (default: "Docker UI").
 **View logs** (dashboard menu) shows the dashboard's own container logs, with the
 same search field as a card's logs. Those are one container's lines, so there are no
 per-container headings - the term simply leaves the matching lines, or says that none
-match.
+match. The same terminal renders them, and the same byte bound may have trimmed their
+oldest part; a dashboard that has been running for months is asked for its newest
+lines, and the dialog says when it is showing fewer than the container ever wrote.
 
 ## Version
 

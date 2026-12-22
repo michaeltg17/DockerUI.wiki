@@ -143,8 +143,17 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   (located by `OwnContainer` among the running containers), its pod in
   kubernetes mode (located by hostname among the cluster's pods, resolved
   through the owner chain to the workload).
-- **Features/Logging** — `GET /api/logs` returns the dashboard's own
+- **Features/Logging** - `GET /api/logs` returns the dashboard's own
   container (or pod) logs.
+- **`Features/ContainerLogs.cs`, `Features/LogTail.cs`** - what bounds a log read.
+  Both runtimes bound a tail by *lines* (`tail=500`, `tailLines`) and a line has no
+  size: a container that redraws one status line makes that one line of megabytes (#241).
+  `ContainerLogs` reads the daemon's multiplexed frames into a rolling window of the newest
+  bytes - `MultiplexedStream.ReadOutputAsync`, not `ReadOutputToEndAsync`, which buffers the
+  whole log first; the kubernetes read passes the API's `limitBytes` for the same reason - and
+  `LogTail.KeepLatest` keeps the newest bytes of one unit's output (cut at a character
+  boundary, a partial leading escape run dropped with the bytes before it) and reports
+  `Truncated`, which both log DTOs carry and the dialog states.
 - **Features/Health** — `/health/live` (no checks) and `/health/ready`
   (pings the active runtime backend via a `RuntimeHealthCheck`). Both are
   `AllowAnonymous`, so a monitor can probe a dashboard that asks for a password.
@@ -358,13 +367,14 @@ image happens to be recognized first (5).
     than one card) and `describeCardKey(key)` (the readable form printed as that
     card's subtitle). Nothing is hidden when two cards share a title; they are
     labelled instead.
-  - `log-lines.tsx` — the lines of a logs dialog as its search filters them. It
+  - `log-lines.ts` - the lines of a logs dialog as its search filters them. It
     parses the `=== <unit> ===` heading the API writes between the units of a
     multi-unit card (a single-container card's lines carry no heading), so a search
     keeps every line containing the term *and the heading of the unit it came
-    from* — the container an answer belongs to is part of the answer. The term is
+    from* - the container an answer belongs to is part of the answer. The term is
     never sent to the API: a search filters the text the read already returned, so
-    typing costs nothing and the read stays what it was.
+    typing costs nothing and the read stays what it was. Its answer is text again
+    (`sectionsToText`), which is what the terminal is given.
   - `api/` — thin typed wrappers, one module per endpoint (apps, actions,
     order, visibility, settings, shortcuts, LAN, self, logs, icons). A card is
     passed as `?app=<key>`; a shortcut record as `?name=<name>`.
@@ -380,6 +390,17 @@ image happens to be recognized first (5).
     `dashboard-menu` (the dashboard-level context menu),
     and the dialogs: `shortcut-dialog`, `edit-app-dialog`, `rename-dialog`,
     `logs-dialog`, `hidden-apps-dialog`, `icon-picker-dialog`.
+  - `components/log-terminal.tsx` — the log view: **xterm** (`@xterm/xterm`,
+    `@xterm/addon-fit`) with the built-in DOM renderer, so the text stays in the DOM and
+    the e2e suite can read it (no canvas/WebGL addon — those make a log untestable). The
+    bytes of a log read go to it unmodified — `\r`, `ESC[2K` and all — because a terminal
+    is what interprets them, which is how a container that redraws one status line shows
+    one line instead of thousands of dead frames (#241). It is loaded by `import()` only
+    while a dialog is open and disposed on close, so the dashboard's own bundle and the
+    Lighthouse budget for the dashboard route are untouched; `addon-fit` follows the dialog
+    through a ResizeObserver, the buffer's scrollback is bounded, and its colours come from
+    the `index.css` tokens (HSL triplets, resolved to hex by the browser), so the log view
+    wears the theme the page wears.
 - `src/features/auth` - the session gate. `use-auth` is a zustand store with
   three states (`checking` / `signed-out` / `signed-in`): the session is checked
   on boot, the `api-client`'s 401 hook ends it on any refused request, and the
