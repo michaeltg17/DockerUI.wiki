@@ -1,10 +1,39 @@
 # API
 
-Every route below needs a signed-in session when the dashboard is configured
-with `DockerUI:Auth:Mode: "Password"`. [Authentication](#authentication-apiauth)
-and [Health](#health) are the exceptions: they answer without one, which is how
-the SPA decides whether to show a login page and how a monitor probes a locked
+Every route here — including [the document](#the-document-itself-apiopenapijson) —
+needs a signed-in session when the dashboard is configured with
+`DockerUI:Auth:Mode: "Password"`. [Authentication](#authentication-apiauth) and
+[Health](#health) are the exceptions: they answer without one, which is how the
+SPA decides whether to show a login page and how a monitor probes a locked
 dashboard.
+
+## The document itself (`/api/openapi.json`)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/openapi.json` | This API as an OpenAPI 3.2 document, generated from the endpoints that are mapped |
+
+The document is built from the routes themselves, so it cannot describe one this
+build does not have. It carries the response schemas (`AppDto`, `SettingsResponse`,
+`AppLogsDto`, …), the RFC 9457 problem responses each verb can answer, the `app`
+query parameter every card verb takes, and a short explanation of the three rules a
+url does not tell a caller: the card-key grammar, the problem+json error shape, and
+the JSON merge-patch reading of a card's settings verb. `<info.version>` is the
+version of the running build — the same string `GET /api/settings` reports and the
+dashboard menu shows — so a client and a person agree about what they are talking to.
+
+It is served under `/api`, which is what puts it behind the same session rule as the
+routes it maps: on a dashboard with a password it answers 401 like any other call,
+because it is a map of what a caller may change (start, stop, restart the whole
+fleet), not free metadata. Each operation carries the session requirement, except
+`POST /api/auth/login` and `GET /api/auth/me` — the two calls a client must be able
+to make to find out whether it has to sign in at all.
+
+The two [health probes](#health) are the rest of the anonymous surface, and they are
+outside the document on purpose: a probe is not a resource a script calls, and its
+caller is the image's own `HEALTHCHECK` or an orchestrator, which cannot sign in.
+That list — the probes, the sign-in call, the auth status — is the same one the
+document states in its `info.description`, because both describe the same endpoints.
 
 ## Authentication (`/api/auth`)
 
