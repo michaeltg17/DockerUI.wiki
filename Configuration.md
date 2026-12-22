@@ -263,8 +263,12 @@ none of them is a credential:
   card what it measured about it - a kubernetes workload's replica count before its
   last stop, a standalone pod's spec snapshot - and one `LanCards` record for each
   discovered card, keyed by the endpoint you chose to make a card (its url, page
-  title, favicon). What a LAN scan merely *reached* is not stored anywhere: that list
-  lives in memory and ends with the process. Like the two above it is the
+  title, favicon). Nothing prunes `KnownApps`, and that is on purpose: a card that was
+  seen once stays in the baseline even when its stack has long been gone, because a
+  trimmed baseline would badge a redeployed stack as **New** again - the baseline is
+  allowed to be larger than the grid. What a LAN scan merely *reached* is not
+  stored anywhere: that list lives in memory and ends with the process. Like the two
+  above it is the
   program's own file: it is not meant to be edited or committed, deleting it costs the
   observations and nothing else (a scan is only ever one click away, and the first
   observation after that is a baseline rather than a change), and a file it cannot read
@@ -369,8 +373,16 @@ card key and listing plain service names, and cleared as services are joined bac
 ]
 ```
 
-A listed service that no longer exists in the stack (removed from the compose
-file) is ignored until it is joined.
+A listed service that the stack no longer has (removed from the compose file) is
+dropped from the entry once the dashboard has built its cards twice with that
+service absent — the first absence is only noticed, never acted on, so a stack that
+is mid-recreate does not lose a split. An entry left with nothing in it goes, exactly
+as joining its last part removes it. What is *not* touched is the entry of a stack
+that is not deployed at all: that entry is not wrong, it says how the stack is laid
+out when it comes back, which is the same answer the file gives that stack's colour,
+name or hidden state. Nothing about the running cards changes either way — the stale
+name was already ignored — and a live service in the same entry keeps its entry and
+its card.
 
 ## App icons
 
