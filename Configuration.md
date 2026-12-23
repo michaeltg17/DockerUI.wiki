@@ -320,6 +320,100 @@ The cookie itself is `dockerui.auth`: HttpOnly, `SameSite=Strict`, secure whenev
 the request was https. `/health/live` and `/health/ready` never ask for a session,
 so a monitor can probe a dashboard that is otherwise locked.
 
+## A read-only root
+
+`read_only: true` is a reasonable setting for a dashboard: it reads its image and its
+configuration and needs nothing else from its filesystem. What it needs is three
+writable paths, and the boot checks them in a fixed order, so the error you get is the
+first thing the mount is missing, not necessarily the one you were thinking about:
+**the state directory, then the settings file, then the session key ring.**
+
+This is a configuration that works, measured end to end — the card grid loads, a
+shortcut added through the UI lands in the file, and the ring holds its key:
+
+```yaml
+services:
+  docker-ui:
+    image: ghcr.io/michaeltg17/docker-ui
+    read_only: true
+    environment:
+      DockerUI__DataPath: /var/lib/dockerui
+    volumes:
+      - ./appsettings.json:/app/appsettings.json      # read-write, owned by uid 1000
+      - dockerui-state:/var/lib/dockerui              # the state directory
+    group_add:
+      - "0"                                           # the daemon socket's group
+```
+
+Two things are deliberately *not* in that recipe. There is no `tmpfs` at `/tmp`: the
+dashboard writes nothing through the system's temporary directory, and a
+`read_only` root needs no scratch space. And there is no `init:` or
+`HEALTHCHECK` — the API is a single process, and the image already carries a health
+check.
+
+**1. The state directory is checked first,** before the settings file, because the
+boot resolves it before it probes anything else. With a read-only root and no
+`DockerUI:DataPath` the state directory *is* `/app`, which is why that configuration
+refuses the state directory rather than the settings file: with the setting unset the
+two are the same path.
+
+```
+System.InvalidOperationException: The state directory '/app' ('DockerUI:DataPath') is
+not writable, and the session keys and the app state are written there: mount it
+read-write for uid 1000, or remove the setting to keep the state next to the application.
+ ---> System.IO.IOException: Read-only file system : '/app/.write-probe'
+```
+
+**2. The settings file** is refused when its bind is mounted `:ro`, or when the file
+belongs to a user the container does not run as. It must be writable *as a file* —
+a read-only settings *directory* is fine, because a settings save writes its scratch
+into the state directory and rewrites the settings file in place, never by renaming a
+sibling onto it.
+
+```
+System.InvalidOperationException: The settings file '/app/appsettings.json' is not
+writable; mount it read-write so settings can be persisted.
+ ---> System.IO.IOException: Read-only file system : '/app/appsettings.json'
+```
+
+**3. The key ring** is the one that used to be missed. It is a directory inside the
+state directory, and pointing it there was not enough: data protection used to write
+every key through `$TMPDIR` and copy it in, so a read-only root with a perfectly
+writable state volume started, created `data-protection/`, stored nothing in it and
+said so only in the log — `An error occurred while reading the key ring. … Read-only
+file system : '/tmp/'`, and every session ended at the next restart. Every key is now
+written inside the ring's own directory, so a ring that cannot hold a key is a startup
+failure like the other two, and it names *the ring*, not the state directory beside it,
+because the state directory is fine and the mount to fix is the one inside it:
+
+```
+System.InvalidOperationException: The session key ring directory
+'/var/lib/dockerui/data-protection' is not writable: Read-only file system :
+'/var/lib/dockerui/data-protection/.write-probe'. The keys that sign a session cookie
+are stored in it, so the directory the dashboard is allowed to write to must be writable
+for uid 1000.
+```
+
+You reach that one through a `subPath` mount, or by giving the state directory a
+`data-protection/` that belongs to another user — a named volume whose contents were
+created by a root process, for instance. Deleting the ring's directory is always safe:
+it comes back with a fresh key and everyone signs in again.
+
+**The two lines that are easy to leave out.** The settings bind is rewritten *in place*,
+so on a Linux host the file itself must belong to uid 1000, not merely be mounted
+read-write — the state volume needs nothing like that, because the image creates
+`/var/lib/dockerui` and owns it, and a volume mounted at a path the image created keeps
+that ownership. And `group_add` is not about read-only at all: the image grants no
+supplementary groups, so a container that cannot reach the daemon socket answers 503
+for `/api/apps` while everything else looks healthy. Pass the socket's group — `0` on
+Docker Desktop, where the socket is `root:root`, and the `docker` group's gid on a host
+that has one.
+
+All three refusals exit `139` rather than starting degraded, which under a restart
+policy looks like a crash loop. That is deliberate: a dashboard that quietly cannot
+write its state signs everyone out on every restart, and a dashboard that quietly
+cannot write its settings loses whatever you saved.
+
 ## Hot reload
 
 `PollIntervalSeconds`, `Name`, `BaseUrl`, `Icons`, `Apps`, `Shortcuts`,
