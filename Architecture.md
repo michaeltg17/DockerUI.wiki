@@ -415,9 +415,13 @@ image happens to be recognized first (5).
 - `src/features/auth` - the session gate. `use-auth` is a zustand store with
   three states (`checking` / `signed-out` / `signed-in`): the session is checked
   on boot, the `api-client`'s 401 hook ends it on any refused request, and the
-  login page re-enters it. `auth-api.ts` types the two auth endpoints (the
-  status answer is mode + the credential's path and work factor, never the
-  credential).
+  login page re-enters it. What the gate decides is who owns the panel **below**
+  the top bar - the app list, or the login page - not whether the page renders at
+  all: a refresh while the check is open keeps the top bar on screen and leaves the
+  panel in its own single loading state, because taking the bar away for the length
+  of one round-trip was the reported blink (#260). `auth-api.ts` types the two auth
+  endpoints (the status answer is mode + the credential's path and work factor,
+  never the credential).
   `login-page.tsx` is the whole screen while `signed-out`, including
   `password-source-dialog.tsx` — where the password comes from, and why this
   dashboard cannot change it. `auth-status-dialog.tsx` is the same answer from
