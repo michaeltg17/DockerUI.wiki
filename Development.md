@@ -103,8 +103,15 @@ own `appsettings.json`) plus demo stacks:
   it means and what to write instead
 - `state-path` (5025) — `DataPath` points at a volume the image pre-creates: the
   state is written under that path and not next to the application, the key ring
-  holds a key rather than only its directory, and a settings save still works with
-  its temporary file in the state directory
+  holds a key *this boot wrote* rather than only its directory, and a settings save
+  still works with its temporary file in the state directory. That dashboard also
+  runs with an unwritable `$TMPDIR` (`APP_TMPDIR` in its compose file, honoured for
+  the app process alone by `e2e/coverage/collect.entrypoint.sh` — the collector
+  needs a writable `/tmp` for itself). Nothing the app writes may go through the
+  system temporary directory, and without that mount the suite cannot tell a ring
+  that holds keys from one that never holds any: the same test on an image built
+  before that change answers `Expected ring! {empty} to have an item matching
+  name.StartsWith("key-")`
 - `state-path-unwritable` (5026) — the state directory cannot be written by the
   dashboard's user: the boot refuses and names the path and the setting
 - `state-path-conflict` (5027) — the state directory set in the settings file *and*
@@ -113,6 +120,13 @@ own `appsettings.json`) plus demo stacks:
   ring's own directory inside it is mounted read-only: the boot refuses and names
   that directory, because a key data protection cannot store is a log line and an
   empty ring only shows up as nobody staying signed in
+
+A scenario's **named volumes are not removed** by its teardown (`compose down` without
+`-v`), and for the state-directory scenarios that is the point: the question is whether
+the files outlive the container. So a file inside one is a fixture nobody wrote — a key
+ring from a run days earlier satisfies "the ring holds a key" while this boot stored
+nothing. A test that asks what *this* boot wrote clears the directory first
+(`ScenarioEnvironment.ClearDashboardDirectoryAsync`) and restarts the dashboard.
 
 The scenarios bind-mount their `appsettings.json`, and the dashboard rewrites it
 while they run, so a finished run leaves those fixtures modified. `git checkout
