@@ -39,11 +39,11 @@ document states in its `info.description`, because both describe the same endpoi
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/auth/me` | The dashboard's auth status — `{ mode: "password" \| "open", source: "passwordFile" \| "hashFile" \| null, credential: { path, algorithm, memorySizeKiB, iterations, parallelism } \| null }`; 401 while a password is required and no valid session exists, which is how the SPA tells the two modes apart |
+| `GET` | `/api/auth/me` | The dashboard's auth status — `{ mode: "password" \| "open", credential: { path, algorithm, memorySizeKiB, iterations, parallelism } \| null }`; 401 while a password is required and no valid session exists, which is how the SPA tells the two modes apart |
 | `POST` | `/api/auth/login` | `{ "password" }` — sets the `dockerui.auth` session cookie and returns the same status; 401 (`"Incorrect password."`) when it does not match, 429 past `Auth:MaxLoginAttemptsPerWindow` |
 
-There is no credential in either answer: the password and its hash are input the
-deployment supplies, so the most a client can be told is that one exists, where it
+There is no credential in either answer: the verifier is input the deployment
+supplies, so the most a client can be told is that one exists, where it
 was read from, and what work factor verifying it costs. There is no
 change-password endpoint and no sign-out endpoint — a session ends when it expires
 or when the credential is rotated (each one carries a fingerprint of the credential

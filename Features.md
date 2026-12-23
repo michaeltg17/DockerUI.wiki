@@ -222,9 +222,11 @@ all.
 password is required, which file the credential was read from, and the work
 factor a sign-in is checked with. It never shows the password, and it offers no
 way to change it — the credential belongs to the deployment that mounted the
-file, so changing it means editing that file and restarting the container. In the
-open case the same dialog says so instead ("This dashboard is open to anyone who
-can reach it").
+file, so changing it means making a new hash with the image's own
+`--hash-password` command, putting it in that file and restarting the container.
+In the open case the same dialog says so instead ("This dashboard is open to anyone
+who can reach it") and lists the steps that would close it, including the command
+that writes the hash.
 
 Re-signing is only needed after the password changes. Sessions survive a restart
 of the container, but a session issued for an older credential stops counting, and

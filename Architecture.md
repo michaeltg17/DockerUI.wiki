@@ -165,10 +165,10 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   `AllowAnonymous`, so a monitor can probe a dashboard that asks for a password.
 - **Features/Auth**
   - `CredentialProvider` — reads the credential **once at boot** from the file
-    the deployment mounted (`Auth:PasswordFile` → hashed into an in-memory
-    verifier; `Auth:PasswordHashFile` → parsed and used as it stands) and
-    holds it for the process. Two input shapes, one Argon2id verification path,
-    so the per-attempt memory-hard cost is the same either way. It also owns the
+    the deployment mounted (`Auth:PasswordHashFile` → parsed and used exactly as
+    written) and holds it for the process. One setting, one shape: the file is a
+    verifier, never a password, so the per-attempt memory-hard cost is whatever
+    the file's own parameters say it is. It also owns the
     credential **fingerprint** (`dockerui:credential` claim): an HMAC-SHA256 of
     the credential under a generated `auth.key` in the state directory, issued in
     every session and compared on each request — that is what ends old sessions
@@ -199,7 +199,7 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   hold the mode and the *paths* of the credential, never the credential: that
   file is meant to be committed, and a credential in it survives every clone.
   The validator also resolves the contradictions (an `Open` mode next to a
-  credential, both credential keys at once, `DataPath` set in the file and in
+  credential, `DataPath` set in the file and in
   the environment at once) and the closed default (password mode with no
   credential is a boot failure). A key this build stopped reading is not an
   error: it is inert.
@@ -411,7 +411,8 @@ image happens to be recognized first (5).
   three states (`checking` / `signed-out` / `signed-in`): the session is checked
   on boot, the `api-client`'s 401 hook ends it on any refused request, and the
   login page re-enters it. `auth-api.ts` types the two auth endpoints (the
-  status answer is mode + source + work factor, never the credential).
+  status answer is mode + the credential's path and work factor, never the
+  credential).
   `login-page.tsx` is the whole screen while `signed-out`, including
   `password-source-dialog.tsx` — where the password comes from, and why this
   dashboard cannot change it. `auth-status-dialog.tsx` is the same answer from
@@ -445,7 +446,7 @@ configuration lives in `appsettings.json` under the `DockerUI` section (see
 [Configuration](Configuration)); an optionally mounted `appsettings.json`
 replaces the packaged defaults and is hot-reloaded for everything except
 the boot-time settings (`Backend`, `DockerSocketPath`,
-`Kubernetes:KubeConfigPath`, and `Auth:Mode` / the two credential-file keys).
+`Kubernetes:KubeConfigPath`, and `Auth:Mode` / `Auth:PasswordHashFile`).
 The image holds no password of its own — the packaged settings are
 `Auth:Mode: "Open"` — and the credential that closes it is a separate file
 mounted read-only, so the settings file stays committable (see

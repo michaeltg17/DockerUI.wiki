@@ -83,9 +83,11 @@ own `appsettings.json`) plus demo stacks:
   refused at boot, naming the path
 - `kubernetes` (5016) — the kubernetes backend against a `kind` cluster; needs
   `kind` + `kubectl` in PATH, so it fails locally without them (CI has both)
-- `auth-password-file` (5017) / `auth-hash-file` (5018) — the two credential
-  forms: sign-in, the session cookie, a credential rotated on disk ending the
-  sessions it issued, the status endpoint's answer
+- `auth-hash-file` (5018) - the credential this build reads: sign-in, the session
+  cookie, a credential rotated on disk ending the sessions it issued, the status
+  endpoint's answer, and the image's own `--hash-password` / `--verify-password`
+  verbs. It is the only dashboard in the suite with a credential, so it also carries
+  the closed-surface and login-page assertions
 - `auth-open-with-credential` (5019), `auth-without-credential` (5020),
   `auth-weak-hash` (5021) — settings the boot must refuse. Those fixtures assert
   that the dashboard **never becomes ready** and that its log names the setting

@@ -18,8 +18,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Lan` | *(none)* | On-demand LAN service discovery settings (see [LAN discovery](#lan-discovery)) |
 | `DockerUI:Auth` | *(none — the packaged settings use `Mode: "Open"`)* | Whether the dashboard asks for a password, and where the credential comes from — never the credential itself (see [Authentication](#authentication)) |
 | `DockerUI:Auth:Mode` | `Password` | `Password`: a sign-in is required and the boot needs a credential; `Open`: no sign-in, and no credential may be named. A section that is missing or half-written is therefore **not** an open door — the image ships `"Mode": "Open"` explicitly |
-| `DockerUI:Auth:PasswordFile` | *(none)* | A file the deployment supplies, holding the dashboard password as plain text. Read at boot, never written, mount it read-only |
-| `DockerUI:Auth:PasswordHashFile` | *(none)* | A file the deployment supplies, holding the password's Argon2id hash (a PHC string). Read at boot, never written. Mutually exclusive with `PasswordFile` |
+| `DockerUI:Auth:PasswordHashFile` | *(none)* | The credential: a file the deployment supplies, holding the password's Argon2id hash (a PHC string). Read at boot, never written, mount it read-only. The image writes one for you — see [Authentication](#authentication) |
 | `DockerUI:Auth:SessionLifetimeDays` | `7` | How long a signed-in browser stays signed in (1-365, sliding) |
 | `DockerUI:Auth:MaxLoginAttemptsPerWindow` | `20` | Sign-in attempts one client may make per window before the login route answers 429 |
 | `DockerUI:Auth:LoginRateLimitWindowMinutes` | `5` | The window those attempts are counted in |
@@ -90,7 +89,7 @@ the credential, and that file is mounted in read-only and never rewritten (see
 | --- | --- | --- |
 | your choices — the order, hidden cards, names, icons and urls, splits, your shortcuts, the dashboard name, the auth mode and which file holds the credential, the state path | `appsettings.json`, wherever you mounted it | it is yours: git-tracked, hand-editable, and a `git diff` of it is a change you made on purpose |
 | what the dashboard observed — the cards it has seen (the baseline behind **New**), a pod's spec snapshot, a workload's pre-stop replica count, what each LAN endpoint served | `appstate.json`, in the state directory | it is the program's, not yours: deleting it costs observations and nothing else |
-| the credential — the password, or its Argon2id hash | the read-only file `Auth:PasswordFile` / `Auth:PasswordHashFile` names | a secret, so it stays out of the file you commit; the app never writes it |
+| the credential — the password's Argon2id hash | the read-only file `Auth:PasswordHashFile` names | a secret, so it stays out of the file you commit; the app never writes it, and it never holds the password itself |
 | what the app regenerates — `auth.key`, the session key ring, the settings-save scratch | the state directory (`DockerUI:DataPath`) | machine-local and replaceable; keeping the key ring is what survives a restart |
 
 The container runs as a non-root user (`dockerui`, uid 1000). The uid
@@ -162,38 +161,45 @@ is a settings error: two knobs that disagree are treated as the unfinished edit
 they almost always are.
 
 **`Password`** — a sign-in is required, *and* the boot demands a credential. A
-password mode with no credential is a boot failure that names the keys it
-wanted, on purpose: `Password` is also `Mode`'s default, so a missing or
+password mode with no credential is a boot failure that names the key it wants, on
+purpose: `Password` is also `Mode`'s default, so a missing or
 half-written `Auth` section never turns into an open door.
 
-Pick one of the two credential files. Both are read once at boot, and the
-dashboard never writes either:
-
-| Key | The file holds | Fits |
-| --- | --- | --- |
-| `Auth:PasswordFile` | the password, as plain text | a secret store owns the password (Keepass, Vault, a compose or swarm secret) and mounts it into the container |
-| `Auth:PasswordHashFile` | the password's Argon2id hash | the deployment can carry only an inert value — a gitops repo, a ConfigMap — since a verifier reveals nothing on its own |
+There is one credential setting: `Auth:PasswordHashFile`. It names a file the
+deployment supplies, holding the password's Argon2id hash (a PHC string) rather than
+the password. It is read once at boot and the dashboard never writes it, so mounting
+it read-only is the point.
 
 ```yaml
 volumes:
-  - ./dashboard-password:/run/secrets/dashboard-password:ro
+  - ./dashboard-hash.txt:/run/secrets/dashboard-hash:ro
 ```
 
 ```json
-"Auth": { "Mode": "Password", "PasswordFile": "/run/secrets/dashboard-password" }
+"Auth": { "Mode": "Password", "PasswordHashFile": "/run/secrets/dashboard-hash" }
 ```
 
-…or the same with `"PasswordHashFile": "/run/secrets/dashboard-hash"` and a
-file holding a hash.
+A verifier rather than a password is what makes the credential safe to put anywhere:
+a gitops repo, a ConfigMap or a CI variable carries an inert value that reveals
+nothing on its own, and the sign-in still costs the memory-hard work the file's own
+parameters say. That is also the trade it makes: if your secret store held the
+password, it now holds the hash instead, so the password is no longer something you
+can read out of it. The image mints the hash for you ([Generating a
+hash](#generating-a-hash)), and reading the password there keeps it out of your shell
+history — which is where the plain-text file usually ended up anyway.
 
-Read-only is the point. There is no password stored inside the app to change: no
-in-app change-password flow, and no credential in the settings file — that file is
-the one this wiki tells you to commit to git, and a credential that survives every
-clone of your repo is not a secret. The dashboard says what it decided at every boot:
+A settings file that still names the credential setting earlier builds offered
+(`Auth:PasswordFile`) is not translated: that key is not read, so the boot fails as
+if no credential were supplied, and the message names the key to write.
+
+Nothing in the dashboard can change that credential: no in-app change-password flow,
+and no credential in the settings file — that is the one file this wiki tells you to
+commit to git, and a credential that survives every clone of your repo is not a
+secret. The dashboard says what it decided at every boot:
 
 ```
 Authentication: open, no password is asked for.
-Authentication: a password is required, read from '/run/secrets/dashboard-password' (argon2id m=19456,t=2,p=1); changing it needs a restart.
+Authentication: a password is required, verified against the hash in '/run/secrets/dashboard-hash' (argon2id m=19456,t=2,p=1); changing it needs a restart.
 ```
 
 ### Generating a hash
@@ -236,7 +242,8 @@ credential.
 
 ### Rotating the password
 
-Edit the file (or regenerate the hash) and restart the container. Sign-ins made
+Write a new hash into the file (the command above makes one) and restart the
+container. Sign-ins made
 with the old credential stop counting: every session carries a fingerprint of the
 credential that issued it, so a rotated credential sends old browsers back to the
 login page. Nothing else has to be cleaned up.
@@ -315,7 +322,7 @@ so a monitor can probe a dashboard that is otherwise locked.
 the dashboard detects settings-file changes on every poll and applies them
 from the next cycle; changing `Backend`, `DockerSocketPath` or
 `Kubernetes:KubeConfigPath` requires a restart (the clients are built at
-boot). `Auth:Mode`, `Auth:PasswordFile` and `Auth:PasswordHashFile`
+boot). `Auth:Mode` and `Auth:PasswordHashFile`
 likewise require a restart - the credential is read once at boot, and a
 restart is how a password is rotated - while
 `Auth:SessionLifetimeDays`, `Auth:MaxLoginAttemptsPerWindow` and
