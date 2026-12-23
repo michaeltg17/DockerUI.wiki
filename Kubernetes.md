@@ -84,6 +84,24 @@ kubectl get svc docker-ui -n docker-ui
 # port-forward or expose the service to reach the dashboard
 ```
 
+Two lines of that manifest are not decoration, and both are about a path the pod must be
+allowed to write:
+
+- **`fsGroup: 1000`** is what makes the state PVC writable for the dashboard's user. A bare
+  PVC is not seeded from the image — unlike a Docker named volume, which is — so it arrives
+  root-owned, and the first boot answers `The state directory '/var/lib/dockerui'
+  ('DockerUI:DataPath') is not writable…` and exits 139. That is also why the claim has to be
+  checked on a cluster whose storage class provisions a real volume: `fsGroup` is not applied to
+  `hostPath` or `local` volumes, and kind's `standard` storage class is hostPath-backed, so a
+  cluster built for local development proves nothing here.
+- **`readOnlyRootFilesystem`** is left false because of one file: the settings file. The
+  dashboard rewrites it in place, so a read-only root is possible only once
+  `/app/appsettings.json` sits on a writable volume — a ConfigMap mount is read-only — and the
+  boot says `The settings file '/app/appsettings.json' is not writable` and exits rather than
+  losing the save later. Nothing else about a read-only root needs preparing: the session key
+  ring lives inside the state directory, never staged through `/tmp`, so no `emptyDir` is
+  needed there — see [A read-only root](Configuration#a-read-only-root).
+
 ## Local development with kind
 
 ```bash
