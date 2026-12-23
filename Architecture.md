@@ -166,7 +166,7 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
 - **Features/Auth**
   - `CredentialProvider` — reads the credential **once at boot** from the file
     the deployment mounted (`Auth:PasswordFile` → hashed into an in-memory
-    verifier; `Auth:AdminPasswordHashFile` → parsed and used as it stands) and
+    verifier; `Auth:PasswordHashFile` → parsed and used as it stands) and
     holds it for the process. Two input shapes, one Argon2id verification path,
     so the per-attempt memory-hard cost is the same either way. It also owns the
     credential **fingerprint** (`dockerui:credential` claim): an HMAC-SHA256 of

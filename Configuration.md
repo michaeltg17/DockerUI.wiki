@@ -19,7 +19,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Auth` | *(none — the packaged settings use `Mode: "Open"`)* | Whether the dashboard asks for a password, and where the credential comes from — never the credential itself (see [Authentication](#authentication)) |
 | `DockerUI:Auth:Mode` | `Password` | `Password`: a sign-in is required and the boot needs a credential; `Open`: no sign-in, and no credential may be named. A section that is missing or half-written is therefore **not** an open door — the image ships `"Mode": "Open"` explicitly |
 | `DockerUI:Auth:PasswordFile` | *(none)* | A file the deployment supplies, holding the dashboard password as plain text. Read at boot, never written, mount it read-only |
-| `DockerUI:Auth:AdminPasswordHashFile` | *(none)* | A file the deployment supplies, holding the password's Argon2id hash (a PHC string). Read at boot, never written. Mutually exclusive with `PasswordFile` |
+| `DockerUI:Auth:PasswordHashFile` | *(none)* | A file the deployment supplies, holding the password's Argon2id hash (a PHC string). Read at boot, never written. Mutually exclusive with `PasswordFile` |
 | `DockerUI:Auth:SessionLifetimeDays` | `7` | How long a signed-in browser stays signed in (1-365, sliding) |
 | `DockerUI:Auth:MaxLoginAttemptsPerWindow` | `20` | Sign-in attempts one client may make per window before the login route answers 429 |
 | `DockerUI:Auth:LoginRateLimitWindowMinutes` | `5` | The window those attempts are counted in |
@@ -90,7 +90,7 @@ the credential, and that file is mounted in read-only and never rewritten (see
 | --- | --- | --- |
 | your choices — the order, hidden cards, names, icons and urls, splits, your shortcuts, the dashboard name, the auth mode and which file holds the credential, the state path | `appsettings.json`, wherever you mounted it | it is yours: git-tracked, hand-editable, and a `git diff` of it is a change you made on purpose |
 | what the dashboard observed — the cards it has seen (the baseline behind **New**), a pod's spec snapshot, a workload's pre-stop replica count, what each LAN endpoint served | `appstate.json`, in the state directory | it is the program's, not yours: deleting it costs observations and nothing else |
-| the credential — the password, or its Argon2id hash | the read-only file `Auth:PasswordFile` / `Auth:AdminPasswordHashFile` names | a secret, so it stays out of the file you commit; the app never writes it |
+| the credential — the password, or its Argon2id hash | the read-only file `Auth:PasswordFile` / `Auth:PasswordHashFile` names | a secret, so it stays out of the file you commit; the app never writes it |
 | what the app regenerates — `auth.key`, the session key ring, the settings-save scratch | the state directory (`DockerUI:DataPath`) | machine-local and replaceable; keeping the key ring is what survives a restart |
 
 The container runs as a non-root user (`dockerui`, uid 1000). The uid
@@ -172,7 +172,7 @@ dashboard never writes either:
 | Key | The file holds | Fits |
 | --- | --- | --- |
 | `Auth:PasswordFile` | the password, as plain text | a secret store owns the password (Keepass, Vault, a compose or swarm secret) and mounts it into the container |
-| `Auth:AdminPasswordHashFile` | the password's Argon2id hash | the deployment can carry only an inert value — a gitops repo, a ConfigMap — since a verifier reveals nothing on its own |
+| `Auth:PasswordHashFile` | the password's Argon2id hash | the deployment can carry only an inert value — a gitops repo, a ConfigMap — since a verifier reveals nothing on its own |
 
 ```yaml
 volumes:
@@ -183,7 +183,7 @@ volumes:
 "Auth": { "Mode": "Password", "PasswordFile": "/run/secrets/dashboard-password" }
 ```
 
-…or the same with `"AdminPasswordHashFile": "/run/secrets/dashboard-hash"` and a
+…or the same with `"PasswordHashFile": "/run/secrets/dashboard-hash"` and a
 file holding a hash.
 
 Read-only is the point. There is no password stored inside the app to change: no
@@ -315,7 +315,7 @@ so a monitor can probe a dashboard that is otherwise locked.
 the dashboard detects settings-file changes on every poll and applies them
 from the next cycle; changing `Backend`, `DockerSocketPath` or
 `Kubernetes:KubeConfigPath` requires a restart (the clients are built at
-boot). `Auth:Mode`, `Auth:PasswordFile` and `Auth:AdminPasswordHashFile`
+boot). `Auth:Mode`, `Auth:PasswordFile` and `Auth:PasswordHashFile`
 likewise require a restart - the credential is read once at boot, and a
 restart is how a password is rotated - while
 `Auth:SessionLifetimeDays`, `Auth:MaxLoginAttemptsPerWindow` and
