@@ -98,10 +98,10 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   What a LAN scan observed is not a shortcut: it is a record in `appstate.json`.
   The icon reads the picker uses are not here either: they belong to the Apps
   feature (`Features/Apps/Icons/Endpoints`), because they read its catalogs.
-- **Features/Settings** — `GET /api/settings` (current settings + the
-  dashboard's own project name) and `PUT /api/settings/name`.
+- **Features/Settings** - `GET /api/settings` (current settings + the
+  dashboard's own card key and this build's version).
   `SettingsStore` is the single writer of `appsettings.json`: per-card
-  overrides, hidden state, the custom order, and the dashboard name, each
+  overrides, hidden state and the custom order, each
   write serialized and followed by an `IConfigurationRoot.Reload()`. Every
   per-card section is keyed by card key, and `DockerUISettingsValidator` rejects
   a file that carries a bare app name in `Apps`, `AppSplits` or
@@ -368,8 +368,9 @@ image happens to be recognized first (5).
 
 ## ui/
 
-- `src/app` — shell: providers (React Query, error boundary, notifications,
-  document title) and a single-route router (`/` → `AppsPage`).
+- `src/app` - shell: providers (React Query, error boundary, notifications)
+  and a single-route router (`/` → `AppsPage`). The document title is the product
+  name, written once in `index.html`; nothing in the app changes it.
 - `src/features/apps`
   - `types.ts` — the `App` shape as the API sends it: `key` (the card's
     identity), `name` (what the runtime or the user calls it) and
@@ -393,13 +394,12 @@ image happens to be recognized first (5).
     key),
     `use-apps-hub` (SignalR connection that writes `appsUpdated` payloads
     straight into the React Query cache and invalidates after reconnects),
-    `use-shortcuts`, `use-lan`, `use-logs`, `use-settings`,
-    `use-rename-dashboard`.
+    `use-shortcuts`, `use-lan`, `use-logs`, `use-settings`.
   - `components/` — `apps-grid` (drag-and-drop ordering by card key, with a drop
     indicator), `app-card` (state badge, progress bar, per-card context
     menu, and the key subtitle when its title is duplicated), `app-icon`,
     `dashboard-menu` (the dashboard-level context menu),
-    and the dialogs: `shortcut-dialog`, `edit-app-dialog`, `rename-dialog`,
+    and the dialogs: `shortcut-dialog`, `edit-app-dialog`,
     `logs-dialog`, `hidden-apps-dialog`, `icon-picker-dialog`.
   - `components/log-terminal.tsx` — the log view: **xterm** (`@xterm/xterm`,
     `@xterm/addon-fit`) with the built-in DOM renderer, so the text stays in the DOM and

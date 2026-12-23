@@ -7,8 +7,7 @@ Everything lives in `appsettings.json`, under the `DockerUI` section:
 | `DockerUI:Backend` | `docker` | The runtime backend: `docker` (the daemon socket) or `kubernetes` (a cluster API, see [Kubernetes](Kubernetes)) |
 | `DockerUI:DockerSocketPath` | `/var/run/docker.sock` | Path to the Docker socket (or a Windows named pipe such as `\\.\pipe\docker_engine`); required in docker mode |
 | `DockerUI:PollIntervalSeconds` | `5` | How often the daemon (or cluster) is polled for state changes |
-| `DockerUI:Kubernetes` | *(none)* | Kubernetes backend settings — `Namespace` (the namespace to watch; all except the system ones when unset) and `KubeConfigPath` (a kubeconfig file for out-of-cluster use) — used only when `Backend` is `kubernetes` |
-| `DockerUI:Name` | `Docker UI` | Dashboard name shown as the page title; also editable from the UI (**Rename**) |
+| `DockerUI:Kubernetes` | *(none)* | Kubernetes backend settings - `Namespace` (the namespace to watch; all except the system ones when unset) and `KubeConfigPath` (a kubeconfig file for out-of-cluster use) - used only when `Backend` is `kubernetes` |
 | `DockerUI:BaseUrl` | *(none)* | Base URL (scheme + host) used for the auto-detected app web URLs. When omitted, the host the dashboard is being browsed from is used |
 | `DockerUI:Icons` | *(none)* | Image-to-icon mappings that extend or override the built-in catalog (see [App icons](#app-icons)) |
 | `DockerUI:Apps` | *(none)* | Per-card overrides for any card — a **list** whose entries each name the card by its **card key** in a `Key` member (see [Card keys](#card-keys)), plus `Name`, `Url`, `Icon`, `Hidden`, `Color` (the icon hue you chose for that card, 0-359 — set in the card's dialog or by hand; a hue the dashboard derives for itself is never written there, see [A card's color](#a-cards-color)). A shortcut or a discovered service is hidden and named here like a container is |
@@ -67,7 +66,7 @@ every other key is optional. A mounted `appsettings.json` **replaces** the
 packaged one, so keep the socket path in it (docker mode).
 
 The dashboard also **writes** this file: card display names, icons, URLs,
-hidden state, shortcuts, the custom order, the dashboard name, and service
+hidden state, shortcuts, the custom order, and service
 splits are persisted here — each card as an entry naming itself by its card key
 (see [Card keys](#card-keys)). What it *observed* is not: the spec snapshot of
 each standalone pod (so a stopped pod can be recreated), the pre-stop replica
@@ -87,7 +86,7 @@ the credential, and that file is mounted in read-only and never rewritten (see
 
 | What | Where | Why there |
 | --- | --- | --- |
-| your choices — the order, hidden cards, names, icons and urls, splits, your shortcuts, the dashboard name, the auth mode and which file holds the credential, the state path | `appsettings.json`, wherever you mounted it | it is yours: git-tracked, hand-editable, and a `git diff` of it is a change you made on purpose |
+| your choices — the order, hidden cards, names, icons and urls, splits, your shortcuts, the auth mode and which file holds the credential, the state path | `appsettings.json`, wherever you mounted it | it is yours: git-tracked, hand-editable, and a `git diff` of it is a change you made on purpose |
 | what the dashboard observed — the cards it has seen (the baseline behind **New**), a pod's spec snapshot, a workload's pre-stop replica count, what each LAN endpoint served | `appstate.json`, in the state directory | it is the program's, not yours: deleting it costs observations and nothing else |
 | the credential — the password's Argon2id hash | the read-only file `Auth:PasswordHashFile` names | a secret, so it stays out of the file you commit; the app never writes it, and it never holds the password itself |
 | what the app regenerates — `auth.key`, the session key ring, the settings-save scratch | the state directory (`DockerUI:DataPath`) | machine-local and replaceable; keeping the key ring is what survives a restart |

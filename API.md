@@ -158,9 +158,8 @@ lost the second. Endpoints are matched by `(host, port)`, never by a title.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/settings` | Current settings plus `self` - the dashboard's own compose project name when it runs in a container, otherwise `null` - and `version`, the version this build was compiled with. The settings are serialized in exactly the shape the file has, so `Apps` and `AppSplits` are lists whose entries carry their `Key` (see [Configuration](Configuration.md#keys-are-values-never-property-names)); the UI reads only `name`, `version` and `self` from this response |
-| `PUT` | `/api/settings/name` | Rename the dashboard — `{ "name" }`; persisted as `DockerUI:Name` |
-| `GET` | `/api/logs` | The dashboard's own container logs — `{ available, logs }` |
+| `GET` | `/api/settings` | Current settings plus `self` - the dashboard's own compose project name when it runs in a container, otherwise `null` - and `version`, the version this build was compiled with. The settings are serialized in exactly the shape the file has, so `Apps` and `AppSplits` are lists whose entries carry their `Key` (see [Configuration](Configuration.md#keys-are-values-never-property-names)); the UI reads `version`, `self` and `lan` from this response |
+| `GET` | `/api/logs` | The dashboard's own container logs - `{ available, logs }` |
 | `GET` | `/api/icons` | The icon paths the dashboard can serve (`/icons/…`), for the shortcut icon picker |
 | `GET` | `/api/icons/suggest` | The icon the dashboard would auto-resolve for `?name=` (and optional repeated `image=` params) — `{ "icon": "/icons/…" \| null }`, for the picker's Auto button |
 | `POST` | `/api/self/restart` | Restart the dashboard's own container |

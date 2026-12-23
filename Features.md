@@ -187,11 +187,6 @@ again.
 **Dark blue**, and **Docker**. The choice is stored in `localStorage` and
 applied immediately; it is per-browser, not per-user setting.
 
-## Dashboard name
-
-**Rename** (dashboard menu) changes the page title and header name and
-persists it as `DockerUI:Name` (default: "Docker UI").
-
 ## Dashboard logs
 
 **View logs** (dashboard menu) shows the dashboard's own container logs, with the

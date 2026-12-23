@@ -22,7 +22,7 @@ picked up automatically and pushed to the browser in real time.
 - Per-app and dashboard log viewers
 - One optional password in front of the whole dashboard — the credential is a
   read-only file your deployment supplies, so the settings file stays committable
-- Four themes, a renameable dashboard, and restart/stop of the dashboard itself
+- Four themes, and restart/stop of the dashboard itself
 
 ## Quick start
 
