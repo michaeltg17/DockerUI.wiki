@@ -215,9 +215,14 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   always comes from stdin, so it stays out of shell history and `docker inspect`;
   exit 0 match / 1 mismatch / 2 incomplete command);
   `DataProtectionConfigurator` points the session cookie's signing keys at a
-  `data-protection/` directory in the state directory and creates it at boot —
-  without it every restart would end every session, and a session could never
-  outlive the process that issued it;
+  `data-protection/` directory in the state directory, and at boot creates that
+  directory and proves a key can be written into it — without it every restart
+  would end every session, and a session could never outlive the process that
+  issued it. The keys are stored by `KeyRingStore`, which writes each one inside
+  the ring's own directory (a temporary file and a rename, so a key's name is never
+  seen half-written): data protection's own repository stages every key through the
+  system temporary directory, so on a read-only root it would store nothing in the
+  ring and report that only in the log;
   `ProductVersion` reads the version this assembly was built with (the csproj's
   `<Version>`, or the beta workflow's build-arg override). It is the only way the
   running process can name its own build, and it has exactly one reader: the

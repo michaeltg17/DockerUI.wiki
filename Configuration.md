@@ -264,7 +264,12 @@ none of them is a credential:
   guessable offline; an HMAC under a key only this deployment has is not.
 - `data-protection/` — the ASP.NET Core key ring that signs the session cookie.
   Keeping it is what leaves you signed in across a restart; deleting it ends every
-  session.
+  session. Every key is written *inside* this directory, never staged through the
+  system's temporary directory: a `read_only` root with a perfectly writable state
+  volume would otherwise create the ring, store nothing in it, and say so only in the
+  log. A ring directory that cannot hold a key is a **boot error naming that
+  directory**, which is a different message from an unwritable state directory —
+  the mount to fix is the one inside it.
 - `appstate.json` — what the dashboard **observed**, as opposed to what you chose: the
   cards it has seen (`KnownApps`, which is what makes a later one look **New**), per
   card what it measured about it - a kubernetes workload's replica count before its

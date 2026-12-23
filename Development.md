@@ -102,12 +102,17 @@ own `appsettings.json`) plus demo stacks:
   empty service name): the boot refuses the file and every message names the entry
   it means and what to write instead
 - `state-path` (5025) — `DataPath` points at a volume the image pre-creates: the
-  state is written under that path and not next to the application, and a settings
-  save still works with its temporary file in the state directory
+  state is written under that path and not next to the application, the key ring
+  holds a key rather than only its directory, and a settings save still works with
+  its temporary file in the state directory
 - `state-path-unwritable` (5026) — the state directory cannot be written by the
   dashboard's user: the boot refuses and names the path and the setting
 - `state-path-conflict` (5027) — the state directory set in the settings file *and*
   as `DockerUI__DataPath`: the boot refuses the pair
+- `state-path-ring-unwritable` (5028) — the state directory is writable and the key
+  ring's own directory inside it is mounted read-only: the boot refuses and names
+  that directory, because a key data protection cannot store is a log line and an
+  empty ring only shows up as nobody staying signed in
 
 The scenarios bind-mount their `appsettings.json`, and the dashboard rewrites it
 while they run, so a finished run leaves those fixtures modified. `git checkout
