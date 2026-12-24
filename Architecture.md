@@ -98,8 +98,8 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   What a LAN scan observed is not a shortcut: it is a record in `appstate.json`.
   The icon reads the picker uses are not here either: they belong to the Apps
   feature (`Features/Apps/Icons/Endpoints`), because they read its catalogs.
-- **Features/Settings** - `GET /api/settings` (current settings + the
-  dashboard's own card key and this build's version).
+- **Features/Settings** - `GET /api/settings` (current settings and this
+  build's version).
   `SettingsStore` is the single writer of `appsettings.json`: per-card
   overrides, hidden state and the custom order, each
   write serialized and followed by an `IConfigurationRoot.Reload()`. Every
@@ -144,11 +144,14 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   one `LanCards` record per card in `appstate.json` plus that card's `Hidden`
   setting. Endpoints: `GET`/`POST /api/lan/scan`,
   `POST /api/lan/scan/cancel`, `POST /api/lan/scan/add`, `POST /api/lan/rescan?app=`.
-- **Features/Self** — `POST /api/self/restart` and `POST /api/self/stop`
+- **Features/Self** - `POST /api/self/restart` and `POST /api/self/stop`
   restart or stop the dashboard's own app: its container in docker mode
   (located by `OwnContainer` among the running containers), its pod in
   kubernetes mode (located by hostname among the cluster's pods, resolved
-  through the owner chain to the workload).
+  through the owner chain to the workload). No page calls them: the dashboard's
+  own card is in neither app list, so no card verb can answer for it, and these
+  two resolve its key themselves. They are what a client calls when a settings
+  change needs the container itself.
 - **Features/Logging** - `GET /api/logs` returns the dashboard's own
   container (or pod) logs.
 - **`Features/ContainerLogs.cs`, `Features/LogTail.cs`** - what bounds a log read.
@@ -388,7 +391,7 @@ image happens to be recognized first (5).
     typing costs nothing and the read stays what it was. Its answer is text again
     (`sectionsToText`), which is what the terminal is given.
   - `api/` — thin typed wrappers, one module per endpoint (apps, actions,
-    order, visibility, settings, shortcuts, LAN, self, logs, icons). A card is
+    order, visibility, settings, shortcuts, LAN, logs, icons). A card is
     passed as `?app=<key>`; a shortcut record as `?name=<name>`.
   - `hooks/` — `use-apps` (query + start/stop/restart mutations, keyed by card
     key),

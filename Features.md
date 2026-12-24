@@ -227,11 +227,15 @@ Re-signing is only needed after the password changes. Sessions survive a restart
 of the container, but a session issued for an older credential stops counting, and
 that browser lands back on the login page.
 
-## Restart / stop the dashboard
+## Restart the dashboard
 
-**Restart** (dashboard menu) restarts the dashboard's own container — the
-page waits for the container to come back up and reloads into the fresh
-instance. It is disabled when the dashboard is not running in a container.
+The page offers no item for restarting the dashboard itself. Its own card is in
+neither app list — it is hidden with no way to show it — so there is nothing in
+the grid to act on, and a menu item for it would be a second way to reach a
+container the deployment already controls: `docker restart`, `compose up`. An API
+client has one verb of its own, `POST /api/self/restart` (and
+`POST /api/self/stop`), which names no card because it resolves the dashboard's
+own — see [API](API.md).
 
 ## Notifications
 
