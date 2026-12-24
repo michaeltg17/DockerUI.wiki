@@ -152,7 +152,10 @@ two cards (`Lan:192.168.1.20:80` and `Lan:192.168.1.20:8090`). A card is titled 
 what it serves - the page title the enrichment finds, and its endpoint
 (`192.168.1.20` for port 80/443, `192.168.1.20:8090` for any other port) as the
 name it is saved under, so two services on one host never arrive as one card that
-lost the second. Endpoints are matched by `(host, port)`, never by a title.
+lost the second. That title is only ever a name: a page whose words are its status,
+its server's default page or the address itself answers with `"title": null`, and the
+endpoint is what the card shows. Endpoints are matched by `(host, port)`, never by a
+title.
 
 ## Settings & self (`/api/settings`, `/api/self`)
 

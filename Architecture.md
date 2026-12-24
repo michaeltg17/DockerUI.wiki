@@ -134,8 +134,11 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
   fetches a service's page title and favicon — it reads the page as bytes and
   decodes them itself (the declared charset when the runtime knows that name,
   UTF-8 otherwise), so a `Content-Type` that names a charset it does not know
-  cannot cost a card its name; it also says whether the endpoint answered HTTP at
-  all, which is the only thing that separates a service from a socket.
+  cannot cost a card its name; it decides whether what the page offered is a name
+  at all — a status, a server's default-page text, or the address itself are not —
+  and takes none of them, which leaves the card named by that address; it also says
+  whether the endpoint answered HTTP at all, which is the only thing that separates
+  a service from a socket.
   `LanService` owns the job: one scan at a time (a second start is a 409), stoppable
   mid-flight, its rows held in memory for the process and pushed over the hub as
   its counts move. An endpoint another card already opens is marked with the reason

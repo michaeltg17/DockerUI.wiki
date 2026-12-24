@@ -164,11 +164,15 @@ menu is free to answer there.
   twice on purpose.
 - A discovered card is named by what the service serves: its page title, then
   its social meta titles, its application name, its first heading, then its
-  site name. The page is read as bytes and decoded here, so a service that
-  declares a charset this runtime does not know (`charset=utf8`, which some
-  real services send) still gives up its title and its icon. A service with
-  no page to read is named by its address, and **Rescan** on its card reads
-  the page again.
+  site name — and only where those words name the service. A page that calls
+  itself by the status it answered with (`404 Not Found`), by the placeholder
+  text a freshly installed server puts at its root (`Welcome to nginx!`), or by
+  its own address has named nothing, and that card is named by that address
+  instead — it is the name every endpoint has. The page is read as bytes and
+  decoded here, so a service that declares a charset this runtime does not know
+  (`charset=utf8`, which some real services send) still gives up its title and
+  its icon. A service with no page to read is named by its address, and
+  **Rescan** on its card reads the page again.
 - A discovered card persists like a shortcut, and taking it back is hiding it
   like any other card: there is no separate list of discovered services to
   undo, because the scan's list is only what it saw. **Rescan** on a card
