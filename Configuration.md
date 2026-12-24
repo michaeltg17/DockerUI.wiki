@@ -456,6 +456,11 @@ Each card links to the app's web UI when one can be determined:
    dashboard itself is served under (the host of the most recent client
    request, or `DockerUI:BaseUrl`), so the link works for whoever is
    browsing — port 80 becomes `http://host`, 443/8443 become `https://…`.
+   The scheme follows the published port because that is what answers on it
+   — a container published on 80 or a high port has no certificate
+   anything verifies, and a guessed `https://` would be a link that does not
+   open. A workload that does speak TLS says so through the card's own
+   **Url** above, which is the override this default is written to yield to.
 3. **No link**: when nothing is published, the card is not clickable.
 
 ## Split & join

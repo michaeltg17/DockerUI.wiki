@@ -37,7 +37,9 @@ Set `DockerUI:Backend` to `kubernetes`; the daemon socket is then ignored:
   matches is its own card, like a standalone container.
 - **The url** comes from a matching service: a NodePort (reachable on the
   dashboard's base host) first, then a LoadBalancer ingress host; a
-  ClusterIP-only service yields no link. The url is only shown while a pod
+  ClusterIP-only service yields no link. A NodePort url is `http://` — a
+  Service spec does not say what protocol the workload behind it speaks, so
+  the plain url is the honest default. The url is only shown while a pod
   of the app is running; a per-card `Url` override always wins.
 - **Self-app** — when the dashboard runs in the cluster, it finds its own
   pod by hostname and hides its card like the Docker backend hides its own
