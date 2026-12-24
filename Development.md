@@ -157,15 +157,17 @@ profile), and uploads the reports (JSON, HTML and a score summary) as the
 (`ghcr.io/…/docker-ui:latest`, plus the version tag of a release) and creates the
 GitHub release — see below.
 
-The same workflow also checks the workflows. The `workflows-lint` job runs
+The workflows are checked too, by their own workflow:
+`.github/workflows/workflows-lint.yml` runs
 [zizmor](https://zizmor.sh/) over `.github/` — both workflow files, the shared
 release-notes action and `.github/dependabot.yml` — and uploads the result as code
-scanning, so a step that is wrong or risky is a comment on the pull request instead of a
-release job that fails on `main`, after the decision it implements has already been made.
-It is a red check like any other, which is also what stops a beta from being published
-past it. Its audits of the `@<sha> # vN` pins — does that sha hold the release the
-comment claims, is that action archived, is it known to be vulnerable — need the job's
-token, so the job does not run offline.
+scanning, so a step that is wrong or risky is an annotation on the diff instead of a
+release job that fails on `main`, after the decision it implements has already been
+made. It runs when `.github/**` changes, since nothing else can change its answer, and it
+is not a required check: these findings are advice about style and risk, and a blocker
+would turn every one of them into a merge failure. Its audits of the `@<sha> # vN` pins —
+does that sha hold the release the comment claims, is that action archived, is it known to
+be vulnerable — need the job's token, so it does not run offline.
 
 Nothing here is frozen on purpose: `.github/dependabot.yml` opens the update pull
 requests for the kinds this repository actually has — the pinned workflow actions, the
