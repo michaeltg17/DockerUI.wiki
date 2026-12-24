@@ -157,6 +157,24 @@ profile), and uploads the reports (JSON, HTML and a score summary) as the
 (`ghcr.io/…/docker-ui:latest`, plus the version tag of a release) and creates the
 GitHub release — see below.
 
+The same workflow also checks the workflows. The `workflows-lint` job runs
+[zizmor](https://zizmor.sh/) over `.github/` — both workflow files, the shared
+release-notes action and `.github/dependabot.yml` — and uploads the result as code
+scanning, so a step that is wrong or risky is a comment on the pull request instead of a
+release job that fails on `main`, after the decision it implements has already been made.
+It is a red check like any other, which is also what stops a beta from being published
+past it. Its audits of the `@<sha> # vN` pins — does that sha hold the release the
+comment claims, is that action archived, is it known to be vulnerable — need the job's
+token, so the job does not run offline.
+
+Nothing here is frozen on purpose: `.github/dependabot.yml` opens the update pull
+requests for the kinds this repository actually has — the pinned workflow actions, the
+base images of the three Dockerfiles, both npm manifests, and both .NET solutions'
+centrally pinned packages — weekly, and each one waits seven days after a release before
+it proposes it. That wait is deliberate: an action release that broke something is usually
+reverted or replaced by then, and a full CI run here is the expensive kind of second
+opinion.
+
 ## Releases and beta builds
 
 The version is `<Version>` in `api/Api.csproj`, and that line is the only place
