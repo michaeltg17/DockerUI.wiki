@@ -449,7 +449,9 @@ image happens to be recognized first (5).
 - `src/lib` — `api-client` (axios instance with a `response.data`-unwrapping
   interceptor; errors raise a toast and reject), `react-query`, `theme`
   (theme list + `localStorage` persistence), `url` (URL normalization).
-- Styling: Tailwind CSS with shadcn-style theme tokens in `index.css`
+- Styling: Tailwind CSS v4, configured in CSS — `index.css` imports the framework and
+  declares the theme (`@theme` for the `xs` breakpoint, the radius scale and the two
+  animations, `@theme inline` for the shadcn-style tokens)
   (`data-theme` variants: light, dark, docker, docker-v2).
 
 ## Deployment

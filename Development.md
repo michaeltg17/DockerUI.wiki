@@ -251,7 +251,8 @@ The PR template asks for `## Changes` first for exactly this reason.
 │       ├── features/apps/     # api/, hooks/, components/
 │       ├── components/ui/     # shared UI kit
 │       ├── lib/, hooks/, utils/
-│       └── index.css          # Tailwind + shadcn-style theme tokens
+│       └── index.css          # Tailwind v4 import + the theme (@theme, the colour
+│                              #  tokens) — there is no tailwind.config.*
 ├── e2e/                       # xunit v3 + Playwright scenarios (run in CI)
 │   ├── DockerUIE2E.slnx
 │   ├── E2E.csproj
