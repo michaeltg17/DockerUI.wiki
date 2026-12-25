@@ -34,6 +34,21 @@
 - While an action is in flight the card shows a spinner and a progress bar
   (green for start/restart, red for stop), and the menu items stay disabled
   until the state settles.
+- A card is also **in between** on its own, with nothing asked of it, when the
+  runtime says so about one of its units: a container the health check has not
+  accepted yet (the daemon's `(health: starting)`, which lasts the whole of its
+  start period), or a pod that is Pending or being drained. That card shows the
+  same progress bar in the dashboard's own accent colour rather than green or red —
+  the dashboard cannot tell a card being brought up from one being taken down, so
+  it claims no direction — and its icon stays bright, because a card with something
+  moving on it is not a card with nothing on it. Nothing about this is remembered:
+  it is what the current reading says, so a second dashboard, or a page opened
+  hours later, sees the same thing.
+- A graceful stop is **not** one of those. A container inside its stop grace keeps
+  answering `running` to the daemon with no marker at all, so no reading can tell a
+  stopping app from a running one; the only client that knows is the one that asked,
+  which is what the red bar above is for. A card in either kind of transition still
+  offers **Stop** and never **Start** — it is not down.
 
 ## Start / stop / restart
 

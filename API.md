@@ -88,15 +88,23 @@ card.
 | `POST` | `/api/apps/split?app=<key>` | Split services of a compose stack into their own cards — `{ "services": ["…"] }`; persisted in `DockerUI:AppSplits` |
 | `POST` | `/api/apps/join?app=<key>` | Join a split part back into its stack |
 
-`AppDto` is `{ key, name, displayName, icon, state: "running" \| "stopped",
+`AppDto` is `{ key, name, displayName, icon, state: "running" \| "transitioning" \| "stopped",
 url, services: [{ name, containerId, image, isRunning }], source: "docker" \|
 "kubernetes" \| "shortcut" \| "lan", color, isNew, splitFrom, splitServices,
 iconOverride, urlOverride, colorOverride }`. `key` is the card's
 identity above and the only member that is unique; `name` is what the runtime or
 the user calls the card, `displayName` what the grid titles it — neither is ever
-used to look anything up. `splitFrom` is the stack a split part was split from
-(null otherwise), `splitServices` the services split out of a stack card (empty
-otherwise), and `color` the card's icon hue (0-359): the `Color` member of the
+used to look anything up. `state` is the roll-up of the units in *this* reading:
+nothing is remembered between two readings and no member records a verb someone
+asked for. `transitioning` is only what the runtime marks by itself — the daemon's
+`(health: starting)` for a container inside its health-check start period, a pod
+that is `Pending` or being drained — never a guess from an in-flight request, which
+is why a graceful stop is not one: a container inside its stop grace keeps
+reporting `running` with no marker of any kind, so a stopping app is
+indistinguishable from a running one to any client that did not ask. `splitFrom`
+is the stack a split part was split from (null otherwise), `splitServices` the
+services split out of a stack card (empty otherwise), and `color` the card's icon
+hue (0-359): the `Color` member of the
 card's `DockerUI:Apps` entry when the settings carry one, otherwise a hue
 derived from `source` and `key`. `isNew` is whether the card appeared after the
 dashboard's first look and has not been interacted with since (the baseline it is
