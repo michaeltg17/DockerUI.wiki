@@ -4,7 +4,7 @@ Two terminals:
 
 ```bash
 # 1. API on http://localhost:5000 (uses DockerUI:DockerSocketPath from appsettings.Development.json)
-dotnet run --project api/Api.csproj
+dotnet run --project api/DockerUI.Api.csproj
 
 # 2. UI on http://localhost:3000 (proxies /api to the API, including the SignalR web socket)
 cd ui && npm install && npm run dev
@@ -52,7 +52,7 @@ EOF
 
 # the API, from the content root
 ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5099 \
-  dotnet ../api/bin/Release/net11.0/Api.dll 
+  dotnet ../api/bin/Release/net11.0/DockerUI.Api.dll 
 ```
 
 `kubectl config view` redacts certificate data, so export the kubeconfig
@@ -179,7 +179,7 @@ opinion.
 
 ## Releases and beta builds
 
-The version is `<Version>` in `api/Api.csproj`, and that line is the only place
+The version is `<Version>` in `api/DockerUI.Api.csproj`, and that line is the only place
 a version is written. The image carries it (it is what `GET /api/settings`
 reports and what the dashboard menu shows), and the release job reads the same
 line to decide what to publish.
@@ -239,7 +239,7 @@ The PR template asks for `## Changes` first for exactly this reason.
 │   ├── Directory.Build.props  # net11.0, central package management, analysis
 │   ├── Directory.Packages.props
 │   ├── global.json
-│   ├── Api.csproj
+│   ├── DockerUI.Api.csproj
 │   ├── Domain/                # AppDto, Shortcut
 │   ├── Features/              # Apps, Shortcuts, Settings, Lan, Self, Logging, Health, Auth
 │   ├── Settings/              # DockerUISettings + validator, sub-settings

@@ -16,13 +16,13 @@ runtime.
 Browser (React SPA)
    │  GET/POST/PUT /api/apps...   ▲ appsUpdated (AppDto[])
    ▼                              │
-ASP.NET Core (Api) ─── SignalR hub ──┘
+ASP.NET Core (DockerUI.Api) ─── SignalR hub ──┘
    │  IAppRuntime (chosen at boot from 'DockerUI:Backend')
    ├── DockerAppRuntime ── Docker.DotNet ── unix:///var/run/docker.sock (ro) ── Docker daemon
    └── KubernetesAppRuntime ── k8s client ── kubeconfig / in-cluster ── Kubernetes API
 ```
 
-## api (Api project)
+## api (DockerUI.Api project)
 
 - **Domain/** — shared model types: `AppDto` / `AppState` / `AppSource` /
   `AppServiceDto` and `Shortcut` (the link a person typed: name, url, icon —
