@@ -64,17 +64,18 @@ ASP.NET Core (Api) ─── SignalR hub ──┘
     (`Running` / `Stopped`). Unit tested in isolation.
   - `AppBaseUrlTracker` — remembers the host of the most recent client
     request, the fallback for resolving auto-detected app URLs.
-  - `Icons/` — `AppIconCatalog` resolves container images to icons (full
-    image name, then last path segment) and app names to icons (exact match
-    against the normalized icon file names, then fuzzy: boundary
+  - `Icons/` — `AppIconCatalog` resolves container image references to icons (full
+    image reference, then last path segment) and a card name to an icon (exact match
+    against the normalized catalog app ids, then fuzzy: boundary
     prefix/suffix, token subset, Levenshtein similarity ≥ 0.8 via
     FuzzySharp). `IconMappingLoader` loads the built-in image → icon catalog
     (`app-icons.json`) embedded in the assembly. Its two reads are endpoints of their
     own, one file each under `Icons/Endpoints/`: `GetIconsEndpoint` (`GET /api/icons`,
     every path the picker may offer) and `GetSuggestedIconEndpoint`
-    (`GET /api/icons/suggest?name=&image=`, the icon the catalogs would resolve for
-    that form state). The url is the catalog's — a side-effect-free read whose input is
-    the name and images a dialog is typing, not an app — so it is not under
+    (`GET /api/icons/suggest?cardName=&containerImage=`, the icon the catalogs would
+    resolve for that form state — the two query names say which of the two the caller
+    is holding). The url is the catalog's — a side-effect-free read whose input is
+    the card name and container images a dialog is typing, not an app — so it is not under
     `/api/apps/{key}`, which would reserve a literal segment from user-chosen names;
     the folder is the Apps feature's ownership, where the catalogs live.
   - `Background/AppStateMonitor` — `BackgroundService` that polls
@@ -337,8 +338,10 @@ background.
    that applies to any app running a matching *image*, whatever the stack is
    named. Images are matched normalized (tags and digests stripped), falling
    back to the last path segment.
-4. **The stack name against the icon catalog** — the app's name is matched
-   against the icon file names in `ui/public/icons/`, exactly first
+4. **The card name against the icon catalog** — the name the card shows (its own, not
+   the stack's: a split-out part and a shortcut are matched by what they are called) is
+   matched against the catalog app ids, which are the icon file names in
+   `ui/public/icons/`, exactly first
    (`wavelog` → `wavelog.svg`), then fuzzily (see `Icons/AppIconCatalog`
    for the scoring rules).
 5. **The built-in image catalog** — the Umbrel-synced `app-icons.json`

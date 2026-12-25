@@ -164,7 +164,7 @@ title.
 | `GET` | `/api/settings` | Current settings plus `version`, the version this build was compiled with. The settings are serialized in exactly the shape the file has, so `Apps` and `AppSplits` are lists whose entries carry their `Key` (see [Configuration](Configuration.md#keys-are-values-never-property-names)); the UI reads `version` and the scan's `lan` defaults from this response |
 | `GET` | `/api/logs` | The dashboard's own container logs - `{ available, logs }` |
 | `GET` | `/api/icons` | The icon paths the dashboard can serve (`/icons/…`), for the shortcut icon picker |
-| `GET` | `/api/icons/suggest` | The icon the dashboard would auto-resolve for `?name=` (and optional repeated `image=` params) — `{ "icon": "/icons/…" \| null }`, for the picker's Auto button |
+| `GET` | `/api/icons/suggest` | The icon the dashboard would auto-resolve for `?cardName=` (and optional repeated `containerImage=` params) — the two names say which of the two the caller holds: a card's title, or a container image reference a runtime publishes — `{ "icon": "/icons/…" \| null }`, for the picker's Auto button |
 | `POST` | `/api/self/restart` | Restart the dashboard's own container. Names no card and asks for no `?app=`: the dashboard's own card is in neither app list, so this verb resolves its key itself |
 | `POST` | `/api/self/stop` | Stop the dashboard's own container. There is no matching start - a stopped dashboard has no API left to ask, so bringing it back is the deployment's doing |
 

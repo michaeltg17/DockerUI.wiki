@@ -518,12 +518,14 @@ Icons are resolved in this order (first match wins):
 3. **`DockerUI:Icons` mappings** from appsettings.json: each container's
    image (e.g. `linuxserver/jellyfin:10.9`) is matched against a
    user-provided image → icon mapping.
-4. **The stack name against the icon catalog**: the stack's name is matched
+4. **The card name against the icon catalog**: the card's name is matched
    against the icon file names in `ui/public/icons/` — exactly first
    (`wavelog` → `wavelog.svg`), then fuzzily, so names that are not exact
    still resolve: boundary prefix or suffix (`my-wavelog` → `wavelog.svg`,
    `adguard` → `adguard-home.svg`), reordered words, and small typos
-   (similarity of 0.8 or higher).
+   (similarity of 0.8 or higher). A card that is not a whole stack —
+   a service split into its own card, or a shortcut you typed — is matched by
+   its own name.
 5. **The built-in icon catalog**: each container's image (e.g.
    `linuxserver/jellyfin:10.9`) is matched against a mapping of images to
    icons that is synced from the
