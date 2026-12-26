@@ -236,9 +236,10 @@ The PR template asks for `## Changes` first for exactly this reason.
 ```
 ├── global.json                # the SDK floor + the test runner: the SDK reads this file by walking up
 │                              # from the current directory, so it sits where the build is invoked
-├── api/                       # .NET solution + build config
+├── Directory.Build.props      # net11.0, central package management, analysis: MSBuild finds it the
+│                              # same way, one stance for both projects
+├── api/                       # .NET solution
 │   ├── DockerUI.slnx
-│   ├── Directory.Build.props  # net11.0, central package management, analysis
 │   ├── Directory.Packages.props
 │   ├── DockerUI.Api.csproj
 │   ├── Domain/                # AppDto, Shortcut
@@ -257,6 +258,7 @@ The PR template asks for `## Changes` first for exactly this reason.
 ├── e2e/                       # xunit v3 + Playwright scenarios (run in CI)
 │   ├── DockerUIE2E.slnx
 │   ├── E2E.csproj
+│   ├── Directory.Packages.props   # the suite's own package versions
 │   └── scenarios/             # basic, settings, error, lan, readonly-settings,
 │                              # kubernetes, auth-* (see E2E above)
 ├── lighthouse/                # Lighthouse CI scenario (port 5015)
