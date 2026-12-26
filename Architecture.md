@@ -457,7 +457,7 @@ image happens to be recognized first (5).
 ## Deployment
 
 `Dockerfile` is multi-stage: `node:24-alpine` builds `ui/dist`,
-`dotnet/sdk:10.0` publishes the API, `dotnet/aspnet:10.0` runs it with the
+`dotnet/sdk:11.0` publishes the API, `dotnet/aspnet:11.0` runs it with the
 UI in `wwwroot`. `docker-compose.yml` mounts the host Docker socket
 read-only and exposes `5000:8080`. In kubernetes mode,
 `kubernetes/manifest.yaml` deploys the same image in-cluster (a
