@@ -234,11 +234,12 @@ The PR template asks for `## Changes` first for exactly this reason.
 ## Repository layout
 
 ```
-├── api/                       # .NET solution + build/SDK config
+├── global.json                # the SDK floor + the test runner: the SDK reads this file by walking up
+│                              # from the current directory, so it sits where the build is invoked
+├── api/                       # .NET solution + build config
 │   ├── DockerUI.slnx
 │   ├── Directory.Build.props  # net11.0, central package management, analysis
 │   ├── Directory.Packages.props
-│   ├── global.json
 │   ├── DockerUI.Api.csproj
 │   ├── Domain/                # AppDto, Shortcut
 │   ├── Features/              # Apps, Shortcuts, Settings, Lan, Self, Logging, Health, Auth
